@@ -19,6 +19,12 @@ const { pathToFileURL } = require('node:url');
     };
     const mode = expected => page.waitForFunction(m => mode === m, expected);
     assert.equal(await select.locator('option:disabled').count(), 14);
+    await page.click('#style');
+    assert.equal(await page.evaluate(()=>lidar),true);
+    await page.reload();
+    assert.equal(await page.evaluate(()=>lidar),true);
+    await key('t');
+    assert.equal(await page.evaluate(()=>lidar),false);
     await page.click('#sound');
     await page.waitForFunction(() => audio.state === 'running');
     await key('m');
@@ -52,8 +58,10 @@ const { pathToFileURL } = require('node:url');
     for (const [i, [a,v,phase]] of runs.entries()) {
       assert.equal(await select.inputValue(), String(i));
       if (i===6 || i===12) {
+        const saved = await page.evaluate(()=>[...stars]);
         await page.reload();
         assert.equal(await select.inputValue(), String(i));
+        assert.deepEqual(await page.evaluate(()=>[...stars]),saved);
         await key('s');
       }
       for (let j=0; j<3 && await page.evaluate(()=>speed)!==v; j++) await page.click('#speed');
@@ -62,7 +70,8 @@ const { pathToFileURL } = require('node:url');
       await page.emulateMedia({reducedMotion: i===5 ? 'reduce' : 'no-preference'});
       if (i === 0) await page.screenshot({path:'screenshots/flight-1.jpg',quality:96});
       if (i === 8) {
-        for (const [width,height] of [[320,568],[568,320],[390,844],[844,390]]) {
+        await key('t');
+        for (const [width,height] of [[320,568],[568,320],[390,844],[844,390],[1280,800],[1920,1080],[1080,1920],[360,780],[412,915],[768,1024],[2560,720],[375,667]]) {
           await page.setViewportSize({width,height});
           await page.waitForTimeout(120);
           if (width===320) {
@@ -71,10 +80,16 @@ const { pathToFileURL } = require('node:url');
             await page.click('#plus');
             assert.equal(await page.inputValue('#angle'), String(a));
           }
-          assert.ok(await page.evaluate(()=>[...document.querySelectorAll('button,select,input,output,p')].every(e=>{
-            const r = e.getBoundingClientRect();
-            return r.left>=0 && r.right<=innerWidth+1 && r.top>=0 && r.bottom<=innerHeight+1;
-          })));
+          const outside = await page.evaluate(() => {
+            const halfW = Math.min(innerWidth, innerHeight*9/16)/2, halfH = halfW*16/9;
+            return [...document.querySelectorAll('.hud *:not(svg *)')].filter(e => {
+              const r = e.getBoundingClientRect();
+              if (!r.width || !r.height) return false;
+              return r.left < innerWidth/2-halfW-1 || r.right > innerWidth/2+halfW+1 ||
+                     r.top < innerHeight/2-halfH-1 || r.bottom > innerHeight/2+halfH+1;
+            }).map(e=>e.id || e.tagName);
+          });
+          assert.deepEqual(outside, [], 'Outside 9:16 at ' + width + 'x' + height);
         }
         await page.setViewportSize({width:390,height:844});
       }
@@ -87,7 +102,10 @@ const { pathToFileURL } = require('node:url');
         await page.waitForFunction(()=>ship.phase >= 116 && ship.phase <= 125);
         await action.click();
         await mode('aim');
-        assert.match(await page.textContent('#message'), /Hit debris/);
+        assert.match(await page.textContent('#message'), /Hit debris. Launch refunded/);
+        assert.equal(await page.evaluate(()=>fuel),3);
+        assert.equal(await page.evaluate(()=>cellUsed),true);
+        assert.equal(await page.evaluate(()=>stars.has(level)),false);
       }
       if (i>=3) {
         await page.waitForFunction(t=>ship.phase>=t-5 && ship.phase<=t+2, phase);
@@ -98,6 +116,9 @@ const { pathToFileURL } = require('node:url');
       if (i===0) {
         await key('p');
         const step = await page.evaluate(()=>ship.step);
+        await key('t');
+        assert.equal(await page.evaluate(()=>lidar),true);
+        await key('t');
         await page.waitForTimeout(230);
         assert.equal(await page.evaluate(()=>ship.step), step);
         await page.click('#pause');
@@ -112,9 +133,11 @@ const { pathToFileURL } = require('node:url');
       }
       await page.waitForFunction(()=>mode!=='flight');
       assert.equal(await page.evaluate(()=>mode),'dock','Flight '+(i+1)+' '+await page.textContent('#message'));
-      if (i===14) assert.equal(await page.textContent('#message'), 'All 15 stations reached.');
+      if (i===14) assert.match(await page.textContent('#message'), /^All 15 stations reached\./);
+      assert.equal(await page.evaluate(()=>stars.has(level) === ship.star),true);
       console.log('Docked',i+1);
       if (i===8) await page.setViewportSize({width:1280,height:800});
+      if (i===11) await key('t');
       await action.click();
     }
     assert.equal(await select.inputValue(),'0');

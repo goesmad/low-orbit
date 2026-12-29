@@ -34,8 +34,13 @@ for (const [i, course] of levels.entries()) {
   assert.equal(at(course, 0), at(course, period));
   for (const { planets, rocks, dock } of course.frames) {
     const bodies = [...planets, ...rocks, [896, dock, course.dockRadius],
-      ...(course.gates ?? []).map(([x,y])=>[x,y,course.relayRadius])];
+      ...(course.gates ?? []).map(([x,y])=>[x,y,course.relayRadius]),
+      [...course.star,21], ...(course.cell ? [[...course.cell,21]] : []), ...(course.mine ? [course.mine] : [])];
     for (const [j, [x, y, r]] of bodies.entries()) {
+      if (course.laser) {
+        const [u,v,U,V] = course.laser;
+        assert.ok(Math.hypot(Math.max(u-x,x-U,0),Math.max(v-y,y-V,0)) > r, 'Laser overlap on ' + course.name);
+      }
       for (const [X, Y, R] of bodies.slice(j+1))
         assert.ok(Math.hypot(X-x,Y-y) >= r+R-1, 'Overlap on ' + course.name);
     }
@@ -45,7 +50,8 @@ for (const [i, course] of levels.entries()) {
       assert.ok(Math.abs(Math.hypot(x-X,y-Y) - radius) < 1e-6);
     }
   }
-  const openings = new Set();
+  const openings = new Set(), outcomes = new Set();
+  let unstarred = false;
   for (const speed of course.variable ? speeds : [course.speed ?? 5.1]) {
     for (let angle = -60; angle <= 60; angle++) {
       let wins = 0;
@@ -53,8 +59,10 @@ for (const [i, course] of levels.entries()) {
         const probe = launch(angle, speed, phase);
         while (!probe.result) advance(probe, course);
         attempts++;
+        outcomes.add(probe.result);
         if (probe.result === 'Docked') {
           wins++;
+          if (!probe.star) unstarred = true;
           openings.add(phase);
         }
       }
@@ -62,11 +70,15 @@ for (const [i, course] of levels.entries()) {
     }
   }
   assert.ok(openings.size > 0 && (!course.dynamic || openings.size < period), course.name);
+  assert.ok(unstarred, 'No route without the star on ' + course.name);
+  if (course.mine) assert.ok(outcomes.has('Hit mine'), course.name);
+  if (course.laser) assert.ok(outcomes.has('Hit laser'), course.name);
   for (let delay=-14; delay<=14; delay++) {
     const phase = (period + t + delay) % period;
     const probe = launch(a, v, phase);
     const preview = predict(probe, course, forecast[i]);
     assert.equal(probe.step, 0);
+    assert.ok(!probe.star && !probe.cell);
     for (const [x,y,distance] of preview.points) {
       advance(probe, course);
       assert.equal(probe.x, x);
@@ -76,6 +88,10 @@ for (const [i, course] of levels.entries()) {
     while (!probe.result) advance(probe, course);
     assert.equal(probe.result, 'Docked', course.name + ' offset ' + delay);
     assert.equal(probe.passed, course.gates?.length ?? 0);
+    if (!delay) {
+      assert.ok(probe.star, 'Star out of reach on ' + course.name);
+      assert.equal(probe.cell, !!course.cell);
+    }
     if (!delay) console.log(course.name, openings.size + '/' + course.frames.length, 'open ticks,', probe.step * stepTime, 'ms');
   }
 }
