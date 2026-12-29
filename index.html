@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Low Orbit</title>
+    <title>LowOrbit</title>
     <style>
       :root {
         color-scheme: dark;
@@ -54,6 +54,7 @@
       #fuel .spent {
         background: #374451;
       }
+      select,
       button,
       input {
         pointer-events: auto;
@@ -64,12 +65,14 @@
         border: 0;
         min-height: 44px;
       }
-      button:enabled:hover {
+      select { max-width: 62vw; background: #091522; }
+      select:hover, button:enabled:hover {
         color: white;
       }
       button:enabled:active {
         opacity: 0.65;
       }
+      select:focus-visible,
       button:focus-visible,
       input:focus-visible {
         outline: 2px solid currentColor;
@@ -92,6 +95,12 @@
         padding: 0 20px;
         border-radius: 3px;
       }
+      #speed {
+        min-width: 4.2em;
+        color: var(--signal);
+        text-decoration: underline;
+        text-underline-offset: 4px;
+      }
       #action:enabled:hover {
         background: #fff;
         color: #091522;
@@ -113,9 +122,14 @@
         text-align: right;
       }
       input {
-        width: clamp(110px, 22vw, 280px);
+        width: clamp(65px, 22vw, 280px);
         margin: 0;
         accent-color: var(--signal);
+      }
+      @media (max-width: 460px) {
+        footer { gap: 3px 6px; }
+        #action { padding: 0 10px; }
+        input { flex: 1; }
       }
       @media (max-height: 500px) {
         footer {
@@ -125,6 +139,7 @@
           top: 0;
         }
         #message {
+          max-width: 32vw;
           width: auto;
         }
       }
@@ -134,12 +149,13 @@
     <main>
       <canvas aria-label="Drag to bend the dotted path toward the green ring."></canvas>
       <header>
-        <span id="count"></span>
+        <select id="count" aria-label="Choose flight"></select>
         <div id="fuel" role="img"><i></i><i></i><i></i></div>
         <button id="reset" title="Restart flight (R)" aria-label="Restart flight">↻</button>
       </header>
       <footer>
         <p id="message" aria-live="polite"></p>
+        <button id="speed" hidden title="Change launch speed (S)"></button>
         <output id="degrees" for="angle"></output>
         <input type="range" min="-60" max="60" step="1" id="angle" aria-label="Launch angle" />
         <button id="action">Launch</button>
@@ -147,44 +163,71 @@
     </main>
     <script>
       'use strict';
+      // Each planet has a center, surface radius and gravity strength.
       const levels = [
-        [
-          [500, 332, 135, 820],
-          [700, 477, 37, 85],
-        ],
-        [
-          [412, 252, 95, 590],
-          [659, 405, 115, 660],
-        ],
-        [
-          [345, 428, 73, 340],
-          [577, 300, 116, 860],
-          [756, 152, 44, 130],
-        ],
+        { name: 'First light', dock: 172, aim: -39,
+          planets: [[500,332,135,820], [700,477,37,85]] },
+        { name: 'Underside', dock: 515, aim: 25,
+          planets: [[412,252,95,590], [659,405,115,660]] },
+        { name: 'Three moons', dock: 152, aim: -40,
+          planets: [[345,428,73,340], [577,300,116,860], [756,152,44,130]] },
+        { name: 'First relay', dock: 350, aim: 28, speed: 4,
+          planets: [[653,371,104,832], [391,239,94,658]], gates: [[536,520]] },
+        { name: 'North pass', dock: 237, aim: -42, speed: 4,
+          planets: [[385,254,60,420], [562,505,66,462], [594,264,55,275]],
+          gates: [[360,157]], rocks: [[492,207,21], [526,212,10], [471,182,8]] },
+        { name: 'Crosswind', dock: 171, aim: -24, speed: 4,
+          planets: [[547,91,64,256], [583,306,69,483]],
+          gates: [[321,400], [676,350]], rocks: [[373,249,27], [408,275,13], [351,210,10]] },
+        { name: 'Slow burn', dock: 176, aim: 55, variable: true,
+          planets: [[647,169,91,546], [275,344,106,636]], gates: [[560,475]] },
+        { name: 'High road', dock: 227, aim: -49, variable: true, speed: 4,
+          planets: [[682,442,101,808], [420,346,108,972]],
+          gates: [[287,233], [620,175]], rocks: [[536,118,20], [558,90,9], [503,108,12]] },
+        { name: 'The hook', dock: 163, aim: 36, variable: true,
+          planets: [[723,452,50,400], [312,172,66,660]],
+          gates: [[444,537], [840,384]], rocks: [[490,405,34], [535,431,14], [455,356,18]] },
+        { name: 'Needle eye', dock: 332, aim: -49, variable: true,
+          planets: [[712,427,47,235], [260,463,89,356], [467,336,95,760]],
+          gates: [[299,200], [656,181]], rocks: [[499,102,25], [541,89,14], [420,204,16]] },
+        { name: 'Far side', dock: 125, aim: 54, variable: true,
+          planets: [[422,286,65,845], [758,291,95,665]],
+          gates: [[329,512], [633,509], [884,283]], rocks: [[584,408,32], [548,446,12], [612,373,9]] },
+        { name: 'Switchback', dock: 377, aim: 38, variable: true,
+          planets: [[740,202,68,816], [270,264,103,1236]],
+          gates: [[310,434], [571,232], [895,212]], rocks: [[523,197,18], [501,169,10], [631,362,31], [669,393,12]] },
       ];
-      const docks = [172, 515, 152];
-      let level = 0;
-      function flight(angle) {
+      const speeds = [3.2, 4, 5.1];
+      let level = 0, speed = 5.1;
+      function flight(angle, course = levels[level], power = speed) {
+        const { planets, dock, gates = [], rocks = [] } = course;
+        const crossings = [];
+        const finish = result => ({ path, result, crossings });
         let a = (angle * Math.PI) / 180,
           x = 105,
           y = 371,
-          vx = 5.1 * Math.cos(a),
-          vy = 5.1 * Math.sin(a),
+          vx = power * Math.cos(a),
+          vy = power * Math.sin(a),
           path = [];
         for (let i = 0; i < 380; i++) {
           path.push([x, y]);
-          if (Math.hypot(x - 896, y - docks[level]) <= 46) return { path, result: 'Docked' };
-          for (let [cx, cy, r, g] of levels[level]) {
+          const gate = gates[crossings.length];
+          if (gate && Math.hypot(x - gate[0], y - gate[1]) <= 30) crossings.push(i);
+          if (Math.hypot(x - 896, y - dock) <= 46)
+            return finish(crossings.length === gates.length ? 'Docked' : 'Missed relay');
+          for (const [cx, cy, r] of rocks)
+            if (Math.hypot(x - cx, y - cy) < r + 5) return finish('Hit debris');
+          for (let [cx, cy, r, g] of planets) {
             let d = Math.hypot(cx - x, cy - y);
-            if (d < r + 5) return { path, result: 'Impact' };
+            if (d < r + 5) return finish('Impact');
             vx += ((cx - x) * g * 2) / d ** 3;
             vy += ((cy - y) * g * 2) / d ** 3;
           }
-          if (x < 0 || x > 1000 || y < 0 || y > 600) return { path, result: 'Off course' };
+          if (x < 0 || x > 1000 || y < 0 || y > 600) return finish('Off course');
           x += vx;
           y += vy;
         }
-        return { path, result: 'Lost contact' };
+        return finish('Lost contact');
       }
       const el = (id) => document.getElementById(id);
       const canvas = document.querySelector('canvas'),
@@ -320,7 +363,22 @@
         bg.globalAlpha = 1;
         bg.save();
         world(bg);
-        for (let [x, y, r] of levels[level]) planet(x, y, r, r < 100);
+        for (let [x, y, r] of levels[level].planets) planet(x, y, r, r < 100);
+        for (const [x, y, r] of levels[level].rocks || []) {
+          bg.beginPath();
+          for (let i = 0; i < 10; i++) {
+            const a = i * tau / 10, d = r * (0.83 + random() * 0.17);
+            bg.lineTo(x + d * Math.cos(a), y + d * Math.sin(a));
+          }
+          bg.closePath();
+          bg.fillStyle = '#713a3b';
+          bg.fill();
+          bg.lineWidth = 2;
+          bg.strokeStyle = '#ff9274';
+          bg.stroke();
+          circle(bg, x - r * .24, y - r * .24, r * .29, '#452730');
+          circle(bg, x + r * .35, y + r * .22, r * .15, '#452730');
+        }
         bg.restore();
         const img = bg.getImageData(0, 0, w, h),
           pixels = img.data;
@@ -334,7 +392,7 @@
       }
       function station() {
         ctx.save();
-        ctx.translate(896, docks[level]);
+        ctx.translate(896, levels[level].dock);
         if (portrait) ctx.rotate(Math.PI / 2);
         circle(ctx, 0, 0, 46, '#8efec71c');
         circle(ctx, 0, 0, 46, green, 2);
@@ -386,18 +444,38 @@
         const { path, result } = preview;
         const index =
           mode === 'flight'
-            ? Math.min(path.length - 1, Math.floor((t - start) / 11))
+            ? Math.max(0, Math.min(path.length - 1, Math.floor((t - start) / 11)))
             : mode === 'aim'
               ? 0
               : path.length - 1;
         const [x, y] = path[index],
           next = path[index + 1] || path[index - 1];
         station();
+        (levels[level].gates || []).forEach(([gx, gy], i) => {
+          const reached = preview.crossings[i] <= (mode === 'aim' ? Infinity : index);
+          const color = reached ? green : '#ffcc66';
+          ctx.save();
+          ctx.translate(gx, gy);
+          if (portrait) ctx.rotate(Math.PI / 2);
+          ctx.setLineDash([10, 6]);
+          circle(ctx, 0, 0, 30, color, 3);
+          ctx.setLineDash([]);
+          const label = Math.max(18, 12 * Math.min(2, devicePixelRatio) / scale);
+          const top = -30 - label / 2;
+          circle(ctx, 0, top, label * .68, dark);
+          ctx.fillStyle = color;
+          ctx.textAlign = 'center';
+          ctx.font = 'bold ' + label + 'px system-ui';
+          ctx.fillText(i + 1, 0, top + label * .34);
+          ctx.restore();
+        });
         if (mode === 'aim') {
           circle(ctx, x, y, 32, '#fff0ccaa', 1);
-          for (let i = 8; i < path.length; i += 3)
+          for (let i = 8; i < path.length; i += 3) {
+            circle(ctx, ...path[i], portrait ? 4.5 : 3.8, dark);
             circle(ctx, ...path[i], portrait ? 3 : 2.4, result === 'Docked' ? green : cream);
-          if (result === 'Impact') {
+          }
+          if (result === 'Impact' || result === 'Hit debris') {
             const [ex, ey] = path.at(-1);
             line(ctx, ex - 7, ey - 7, ex + 7, ey + 7, cream, 3);
             line(ctx, ex + 7, ey - 7, ex - 7, ey + 7, cream, 3);
@@ -423,22 +501,48 @@
           bar.className = i < fuel ? '' : 'spent';
         el('fuel').setAttribute('aria-label', fuel + ' launches left');
       }
+      const picker = el('count'), throttle = el('speed');
+      const saveKey = 'loworbit.completed.v1';
+      let completed = 0;
+      try {
+        const saved = Number(localStorage.getItem(saveKey));
+        if (Number.isInteger(saved) && saved > 0 && saved <= levels.length) completed = saved;
+      } catch {}
+      level = Math.min(completed, levels.length - 1);
+      function refreshFlights() {
+        picker.replaceChildren();
+        levels.forEach(({ name }, i) => {
+          const option = new Option((i + 1) + '. ' + name + (i < completed ? ' ✓' : ''), i);
+          option.disabled = i > completed;
+          picker.add(option);
+        });
+        picker.value = level;
+      }
       function aim() {
         mode = 'aim';
-        action.disabled = angle.disabled = false;
+        action.disabled = angle.disabled = throttle.disabled = false;
+        throttle.textContent = ['Slow', 'Cruise', 'Fast'][speeds.indexOf(speed)];
+        throttle.setAttribute('aria-label', 'Change speed, currently ' + throttle.textContent);
         preview = flight(+angle.value);
         el('degrees').value = angle.value + '°';
         action.textContent = 'Launch';
-        message.textContent =
-          preview.result === 'Docked' ? 'On target.' : 'Drag to aim for the green ring.';
+        const course = levels[level];
+        if (preview.result === 'Docked') message.textContent = 'On target.';
+        else if (course.variable) message.textContent = 'Tap the speed to change your path.';
+        else if (course.rocks) message.textContent = 'Fly through the numbered rings. Avoid debris.';
+        else if (course.gates) message.textContent = 'Pass through the gold ring before docking.';
+        else message.textContent = 'Drag to aim for the green ring.';
         draw();
       }
       function reset() {
         cancelAnimationFrame(animation);
         fuel = 3;
         updateFuel();
-        el('count').textContent = 'Flight ' + (level + 1) + ' / 3';
-        angle.value = [-39, 25, -40][level];
+        refreshFlights();
+        const course = levels[level];
+        throttle.hidden = !course.variable;
+        speed = course.speed ?? 5.1;
+        angle.value = course.aim;
         drawSky();
         aim();
       }
@@ -453,9 +557,12 @@
         action.disabled = false;
         if (preview.result === 'Docked') {
           mode = 'dock';
-          message.textContent =
-            level === 2 ? 'Docked at all three stations.' : 'Docked. Fuel tanks refilled.';
-          action.textContent = level === 2 ? 'Play again' : 'Next flight';
+          completed = Math.max(completed, level + 1);
+          try { localStorage.setItem(saveKey, completed); } catch {}
+          refreshFlights();
+          const last = level === levels.length - 1;
+          message.textContent = last ? 'All ' + levels.length + ' stations reached.' : 'Docked. Fuel tanks refilled.';
+          action.textContent = last ? 'Play again' : 'Next flight';
         } else if (!fuel) {
           mode = 'empty';
           message.textContent = preview.result + '. Out of fuel.';
@@ -468,7 +575,7 @@
       }
       action.onclick = () => {
         if (mode === 'dock') {
-          level = (level + 1) % 3;
+          level = (level + 1) % levels.length;
           reset();
           return;
         }
@@ -480,16 +587,34 @@
         fuel--;
         updateFuel();
         mode = 'flight';
-        action.disabled = angle.disabled = true;
+        action.disabled = angle.disabled = throttle.disabled = true;
         action.textContent = 'Flying';
         message.textContent = '';
         start = performance.now();
-        animation = requestAnimationFrame(animate);
+        if (matchMedia('(prefers-reduced-motion: reduce)').matches)
+          animate(start + preview.path.length * 11);
+        else animation = requestAnimationFrame(animate);
+      };
+      picker.onchange = () => {
+        level = Number(picker.value);
+        reset();
+        picker.blur();
+      };
+      throttle.onclick = () => {
+        speed = speeds[(speeds.indexOf(speed) + 1) % speeds.length];
+        aim();
+        throttle.blur();
       };
       el('reset').onclick = reset;
       angle.oninput = aim;
       window.addEventListener('keydown', (e) => {
         if (e.ctrlKey || e.altKey || e.metaKey || (e.repeat && e.key === ' ')) return;
+        if (e.target === picker) return;
+        if (e.key.toLowerCase() === 's' && !throttle.hidden) throttle.click();
+        if (e.key.toLowerCase() === 'f' && document.fullscreenEnabled && !e.repeat) {
+          if (document.fullscreenElement) document.exitFullscreen();
+          else document.documentElement.requestFullscreen();
+        }
         if (e.key.toLowerCase() === 'r') {
           reset();
           return;
@@ -529,7 +654,7 @@
         portrait = canvas.height > canvas.width * 1.12;
         scale = Math.min(
           canvas.width / (portrait ? 600 : 1000),
-          (canvas.height - 100 * ratio) / (portrait ? 1000 : 600),
+          Math.max(1, canvas.height - 100 * ratio) / (portrait ? 1000 : 600),
         );
         if (preview) {
           drawSky();
