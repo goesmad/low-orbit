@@ -39,32 +39,30 @@ const { pathToFileURL } = require('node:url');
     await action.click();
     await key('r');
     await mode('aim');
+    page.setDefaultTimeout(18000);
     await page.emulateMedia({reducedMotion:'reduce'});
     await aim(0);
-    for(let i=0;i<3;i++) await action.click();
-    await mode('empty');
+    for (let i = 0; i < 3; i++) {
+      await action.click();
+      await mode(i === 2 ? 'empty' : 'aim');
+    }
     await action.click();
     assert.equal(await page.locator('.spent').count(), 0);
-    const routes = [
-      [-35],[31],[-44],[36],[-52],[10],[55,4],[-43,5.1],[43,3.2],[-56,4],[46,3.2],[44,4],
-      [-39],[2,5.1],[56,3.2],
-    ];
-    for (const [i,[a,v]] of routes.entries()) {
+    const runs = require('./routes.cjs');
+    for (const [i, [a,v,...holds]] of runs.entries()) {
       assert.equal(await select.inputValue(), String(i));
       if (i===6 || i===12) {
         await page.reload();
         assert.equal(await select.inputValue(), String(i));
         await key('s');
       }
-      for(let j=0;v && j<3 && await page.evaluate(()=>speed)!==v;j++) await page.click('#speed');
+      for (let j=0; j<3 && await page.evaluate(()=>speed)!==v; j++) await page.click('#speed');
       await aim(a);
-      assert.equal(await page.textContent('#message'),'On target.');
-      if ([0,11,14].includes(i)) {
-        await page.screenshot({path:'screenshots/flight-'+(i+1)+'.jpg',quality:96});
-        await page.emulateMedia({reducedMotion:'no-preference'});
-      }
-      if (i===8) {
-        for(const [width,height] of [[320,568],[568,320],[390,844],[844,390]]) {
+      assert.ok(!/target|lock/i.test(await page.textContent('#message')));
+      await page.emulateMedia({reducedMotion: i===2 ? 'reduce' : 'no-preference'});
+      if (i === 0) await page.screenshot({path:'screenshots/flight-1.jpg',quality:96});
+      if (i === 8) {
+        for (const [width,height] of [[320,568],[568,320],[390,844],[844,390]]) {
           await page.setViewportSize({width,height});
           await page.waitForTimeout(120);
           if (width===320) {
@@ -73,20 +71,48 @@ const { pathToFileURL } = require('node:url');
             await page.click('#plus');
             assert.equal(await page.inputValue('#angle'),'43');
           }
-          if (width === 390) await page.screenshot({path:'screenshots/portrait.jpg', quality:96});
           assert.ok(await page.evaluate(()=>[...document.querySelectorAll('button,select,input,output,p')].every(e=>{
             const r = e.getBoundingClientRect();
             return r.left>=0 && r.right<=innerWidth+1 && r.top>=0 && r.bottom<=innerHeight+1;
           })));
         }
-        await page.setViewportSize({width:1280,height:800});
+        await page.setViewportSize({width:390,height:844});
       }
-      if(i===0) await key('Space');
+      if (i===0) await key('Space');
       else await action.click();
-      await mode('dock');
+      await mode('flight');
+      if (i===0) {
+        await key('p');
+        const step = await page.evaluate(()=>ship.step);
+        await page.waitForTimeout(230);
+        assert.equal(await page.evaluate(()=>ship.step), step);
+        await page.click('#pause');
+      }
+      if (i===8) {
+        await page.waitForFunction(()=>ship.step>=36);
+        await page.screenshot({path:'screenshots/portrait.jpg', quality:96});
+      }
+      for (const [at, signed] of holds) {
+        const direction = signed < 0 ? 'ArrowLeft' : 'ArrowRight';
+        const before = await page.evaluate(()=>ship.burns);
+        const box = await page.locator(signed < 0 ? '#left' : '#right').boundingBox();
+        const pointer = i === 1 || i === 2;
+        if (pointer) await page.mouse.move(box.x + box.width/2, box.y + box.height/2);
+        await page.waitForFunction(n=>ship.step>=n,at);
+        if (pointer) await page.mouse.down();
+        else await page.keyboard.down(direction);
+        await page.waitForFunction(n=>ship.burns<=n,before - Math.abs(signed));
+        if (pointer) await page.mouse.up();
+        else await page.keyboard.up(direction);
+        if ((i===11 || i===14) && at===holds[0][0]) {
+          await page.screenshot({path:'screenshots/flight-'+(i+1)+'.jpg',quality:96});
+        }
+      }
+      await page.waitForFunction(()=>mode!=='flight');
+      assert.equal(await page.evaluate(()=>mode),'dock','Flight '+(i+1)+' '+await page.textContent('#message'));
       if (i===14) assert.equal(await page.textContent('#message'), 'All 15 stations reached.');
       console.log('Docked',i+1);
-      await page.emulateMedia({reducedMotion:'reduce'});
+      if (i===8) await page.setViewportSize({width:1280,height:800});
       await action.click();
     }
     assert.equal(await select.inputValue(),'0');
