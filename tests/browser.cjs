@@ -18,13 +18,9 @@ const { pathToFileURL } = require('node:url');
       await page.locator('#angle').blur();
     };
     const mode = expected => page.waitForFunction(m => mode === m, expected);
-    assert.equal(await select.locator('option:disabled').count(), 14);
-    await page.click('#style');
-    assert.equal(await page.evaluate(()=>lidar),true);
-    await page.reload();
-    assert.equal(await page.evaluate(()=>lidar),true);
-    await key('t');
-    assert.equal(await page.evaluate(()=>lidar),false);
+    const bonuses = page.locator('#stars');
+    assert.equal(await select.locator('option:disabled').count(), 19);
+    assert.equal(await bonuses.locator('option:disabled').count(), 5);
     await page.click('#sound');
     await page.waitForFunction(() => audio.state === 'running');
     await key('m');
@@ -66,11 +62,10 @@ const { pathToFileURL } = require('node:url');
       }
       for (let j=0; j<3 && await page.evaluate(()=>speed)!==v; j++) await page.click('#speed');
       await aim(a);
-      assert.ok(!/target|lock/i.test(await page.textContent('#message')));
+      assert.doesNotMatch(await page.textContent('#message'), /\b(target|lock|locked)\b/i);
       await page.emulateMedia({reducedMotion: i===5 ? 'reduce' : 'no-preference'});
       if (i === 0) await page.screenshot({path:'screenshots/flight-1.jpg',quality:96});
       if (i === 8) {
-        await key('t');
         for (const [width,height] of [[320,568],[568,320],[390,844],[844,390],[1280,800],[1920,1080],[1080,1920],[360,780],[412,915],[768,1024],[2560,720],[375,667]]) {
           await page.setViewportSize({width,height});
           await page.waitForTimeout(120);
@@ -116,9 +111,9 @@ const { pathToFileURL } = require('node:url');
       if (i===0) {
         await key('p');
         const step = await page.evaluate(()=>ship.step);
-        await key('t');
-        assert.equal(await page.evaluate(()=>lidar),true);
-        await key('t');
+        await key('ArrowRight');
+        await key('s');
+        assert.equal(await page.inputValue('#angle'), String(a));
         await page.waitForTimeout(230);
         assert.equal(await page.evaluate(()=>ship.step), step);
         await page.click('#pause');
@@ -133,18 +128,37 @@ const { pathToFileURL } = require('node:url');
       }
       await page.waitForFunction(()=>mode!=='flight');
       assert.equal(await page.evaluate(()=>mode),'dock','Flight '+(i+1)+' '+await page.textContent('#message'));
-      if (i===14) assert.match(await page.textContent('#message'), /^All 15 stations reached\./);
+      if (i < 15) {
+        assert.equal(await page.evaluate(()=>stars.size),i+1);
+        assert.equal(await bonuses.locator('option:disabled').count(),5-Math.floor((i+1)/3));
+        if ((i+1)%3 === 0) assert.match(await page.textContent('#message'), /unlocked/);
+      } else {
+        assert.equal(await page.evaluate(()=>cleared.size),i-14);
+        assert.equal(await page.evaluate(()=>stars.size),15);
+        assert.equal(await page.evaluate(()=>trail.filter(p=>p[2]).length),await page.evaluate(()=>ship.jumps));
+      }
       assert.equal(await page.evaluate(()=>stars.has(level) === ship.star),true);
       console.log('Docked',i+1);
       if (i===8) await page.setViewportSize({width:1280,height:800});
-      if (i===11) await key('t');
-      await action.click();
+      if (i===2) {
+        await page.click('#extra');
+        assert.equal(await select.inputValue(),'15');
+        await page.reload();
+        assert.equal(await select.inputValue(),'3');
+      } else if (i===14) await bonuses.selectOption('15');
+      else if (i>=15 && i<19) await page.click('#extra');
+      else {
+        if (i===19) assert.match(await page.textContent('#message'), /All 20 flights complete/);
+        await action.click();
+      }
     }
     assert.equal(await select.inputValue(),'0');
     await select.selectOption('4');
     await page.reload();
     assert.equal(await select.inputValue(),'14');
     assert.equal(await select.locator('option:disabled').count(),0);
+    assert.equal(await page.evaluate(()=>cleared.size),5);
+    assert.equal(await page.evaluate(()=>stars.size),15);
     assert.deepEqual(errors,[]);
     console.log('PASS');
   } finally { await browser.close(); }

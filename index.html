@@ -4,21 +4,15 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>LowOrbit</title>
+    <meta name="theme-color" content="#090c1a" />
+    <meta name="description" content="Slingshot a probe through 15 flights. Collect stars to unlock five more with black holes and wormholes." />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23090c1a' stroke='%2348e6ff'/%3E%3Cellipse cx='16' cy='16' rx='16' ry='4' transform='rotate(-28 16 16)' fill='none' stroke='%23ff6397' stroke-width='2'/%3E%3C/svg%3E" />
     <style>
       :root {
         color-scheme: dark;
-        --sky: #1b0e0a;
-        --ink: #ffe6b5;
-        --mint: #ffb043;
-        --dim: #dda86b;
-        --amber: #ffde8a;
-        --danger: #ff6959;
-        --gift: #91ffd7;
         font: 16px/1.3 "Cascadia Mono", Consolas, "Liberation Mono", monospace;
         background: var(--sky);
         color: var(--ink);
-      }
-      :root[data-style="lidar"] {
         --sky: #090c1a;
         --ink: #d3faff;
         --mint: #48e6ff;
@@ -97,8 +91,8 @@
         font-weight: bold;
         text-overflow: ellipsis;
       }
-      #count option { background: var(--sky); font-size: 1rem; }
-      #count option:disabled { color: var(--dim); }
+      optgroup, option { background: var(--sky); font-size: 1rem; }
+      option:disabled { color: var(--dim); }
       #fuel {
         display: flex;
         gap: 4px;
@@ -114,8 +108,15 @@
       nav { display: flex; }
       nav button { width: clamp(32px, 9.5cqw, 44px); color: var(--mint); }
       nav svg { margin: auto; }
-      #style { color: var(--amber); }
-      [data-style="lidar"] .sun, :root:not([data-style="lidar"]) .dots { display: none; }
+      #stars {
+        width: clamp(36px, 10cqw, 48px);
+        appearance: none;
+        color: var(--amber);
+        text-align: center;
+        font-weight: bold;
+      }
+      #extra { color: var(--mint); padding: 0 8px; }
+      footer.docked > :not(#message, #extra, #action) { display: none; }
       #sound[aria-pressed="true"] .mute, #sound[aria-pressed="false"] .waves { display: none; }
       #message {
         color: var(--ink);
@@ -223,12 +224,7 @@
         <select id="count" aria-label="Choose flight"></select>
         <div id="fuel" role="img"><i></i><i></i><i></i></div>
         <nav aria-label="Flight controls">
-          <button id="style" aria-label="Switch radar style">
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <g class="sun"><path d="M7 5h10M4 8h16M3 11h18M3 14h18M5 17h14M8 20h8"/></g>
-              <g class="dots"><circle cx="12" cy="12" r="9"/><path d="M9 8h.1m5.9 0h.1M6 12h.1m5.9 0h.1m5.9 0h.1M9 16h.1m5.9 0h.1" stroke-width="2.5"/></g>
-            </svg>
-          </button>
+          <select id="stars" title="Bonus flights" aria-label="Bonus flights"></select>
           <button id="pause" title="Pause (P)" aria-label="Pause" aria-pressed="false">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14m8-14v14" stroke-width="3"/></svg>
           </button>
@@ -254,6 +250,7 @@
         <output id="degrees" for="angle"></output>
         <button class="fine" id="plus" aria-label="Increase angle by one degree">+</button>
         <input type="range" min="-60" max="60" step="1" id="angle" aria-label="Launch angle" />
+        <button id="extra" hidden></button>
         <button id="action">Launch</button>
       </footer>
       </div>
@@ -308,9 +305,37 @@
           moon: [0,137,18,40,.17], gates: [[505,411], [608,344], [763,250]],
           rocks: [[501,249,21], [523,299,9], [574,453,14]] },
       ];
+      const campaignLength = levels.length;
+      const bonuses = [
+        { name: 'Redshift', cost: 3, dock: 62, track: 452, aim: 35, variable: true,
+          hint: 'Skim the black hole. Avoid its core.',
+          planets: [[599,318,74,980]], holes: [[320,374,35,2030]],
+          gates: [[304,460],[534,231],[738,113]], laser: [452,278,452,447,73,25] },
+        { name: 'Return', cost: 6, dock: 397, aim: 29, variable: true,
+          hint: 'Enter A where the arrows point in.',
+          planets: [[335,295,67,753]], holes: [[622,267,36,2150]],
+          gates: [[854,324],[591,197],[706,440]], laser: [730,82,730,215,80,20],
+          tunnels: [[424,472,733,377,0]], rocks: [[217,361,24,[0,88,0.94]]] },
+        { name: 'Binary', cost: 9, dock: 120, track: 513, aim: 48, variable: true,
+          hint: 'Loop around both black holes.',
+          planets: [], holes: [[307,191,33,2820],[643,289,32,2840]],
+          gates: [[624,434],[540,137],[301,337],[767,477]], laser: [475,55,475,190,213,21],
+          rocks: [[389,440,24,[0,84,0.05]]] },
+        { name: 'Dogleg', cost: 12, dock: 90, track: 509, aim: -40, variable: true,
+          hint: 'A turns right. B turns left.',
+          planets: [[368,354,67,733]], holes: [[651,349,36,2040]],
+          gates: [[731,249],[560,474],[566,338],[794,442]], laser: [281,130,281,300,167,20],
+          tunnels: [[399,163,691,81,90],[428,504,546,196,-90]], mine: [785,315,49,224] },
+        { name: 'Eventide', cost: 15, dock: 116, track: 499, aim: 34, variable: true,
+          hint: 'A reverses you. B turns right.',
+          planets: [], holes: [[354,345,37,1500],[652,253,36,2210]],
+          gates: [[289,477],[270,214],[616,186],[768,434]], laser: [209,203,209,353,230,19],
+          tunnels: [[459,478,437,145,180],[132,519,778,151,90]], mine: [676,445,52,80] },
+      ];
+      levels.push(...bonuses);
       const speeds = [3.2, 4, 5.1];
       let level = 0, speed = 5.1;
-      const forecast = [1100, 760, 665, 600, 545, 505, 455, 415, 385, 360, 340, 310, 285, 260, 235];
+      const forecast = [1100, 760, 665, 600, 545, 505, 455, 415, 385, 360, 340, 310, 285, 260, 235, 215, 200, 185, 170, 155];
       const stepTime = 14, period = 480;
       const tau = Math.PI * 2;
       function offset(body, movement, phase) {
@@ -331,6 +356,7 @@
           const [x, y] = planets[host];
           planets.push(offset([x,y,radius,gravity], [orbit,orbit,start], phase));
         }
+        if (course.holes) planets.push(...course.holes);
         const dock = course.track
           ? course.dock + (course.track - course.dock) * (1 - Math.cos(tau * phase / period)) / 2
           : course.dock;
@@ -341,8 +367,8 @@
       }
       // The forecast and collision checks read the same cycle, including time spent aiming.
       levels.forEach((course, i) => {
-        course.dockRadius = i < 7 ? 46 : i < 10 ? 41 : 38;
-        course.relayRadius = i < 7 ? 32 : 29;
+        course.dockRadius = course.cost ? 31 : i < 7 ? 46 : i < 10 ? 41 : 38;
+        course.relayRadius = course.cost ? 25 : i < 7 ? 32 : 29;
         course.dynamic = !!(course.moon || course.track || course.laser || course.mine || course.planets.some(p => p[4]) || course.rocks?.some(r => r[3]));
         course.frames = Array.from({length: course.dynamic ? period : 1}, (_, phase) => positions(course, phase));
       });
@@ -352,7 +378,7 @@
       function launch(angle, speed, phase) {
         const a = angle * Math.PI / 180;
         return { x: 105, y: 371, vx: speed * Math.cos(a), vy: speed * Math.sin(a),
-          phase, step: 0, passed: 0, star: false, cell: false, result: '' };
+          phase, step: 0, passed: 0, jumps: 0, star: false, cell: false, result: '' };
       }
       function advance(ship, course) {
         for (const [cx, cy, , gravity] of at(course, ship.phase + ship.step).planets) {
@@ -364,6 +390,17 @@
         ship.step++;
         ship.x += ship.vx;
         ship.y += ship.vy;
+        // A tunnel preserves speed. Its exit turns the incoming velocity and never sends the probe back.
+        const tunnel = course.tunnels?.[ship.jumps];
+        if (tunnel && (ship.x - tunnel[0]) ** 2 + (ship.y - tunnel[1]) ** 2 <= 30 ** 2) {
+          const [, , x, y, turn] = tunnel;
+          const a = turn * Math.PI / 180, { vx, vy } = ship;
+          ship.x = x;
+          ship.y = y;
+          ship.vx = vx * Math.cos(a) - vy * Math.sin(a);
+          ship.vy = vx * Math.sin(a) + vy * Math.cos(a);
+          ship.jumps++;
+        }
         const { x, y, step } = ship;
         const { planets, rocks, dock, beam, blast } = at(course, ship.phase + step);
         if (course.star && !ship.star) ship.star = (x - course.star[0]) ** 2 + (y - course.star[1]) ** 2 <= 21 ** 2;
@@ -371,7 +408,8 @@
         const gate = course.gates?.[ship.passed];
         if (gate && Math.hypot(x - gate[0], y - gate[1]) <= course.relayRadius) ship.passed++;
         if (Math.hypot(x - 896, y - dock) <= course.dockRadius)
-          ship.result = ship.passed === (course.gates?.length ?? 0) ? 'Docked' : 'Missed relay';
+          ship.result = ship.jumps < (course.tunnels?.length ?? 0) ? 'Missed wormhole'
+            : ship.passed === (course.gates?.length ?? 0) ? 'Docked' : 'Missed relay';
         else if (beam && x >= course.laser[0] - 6 && x <= course.laser[2] + 6 &&
                  y >= course.laser[1] - 6 && y <= course.laser[3] + 6)
           ship.result = 'Hit laser';
@@ -380,7 +418,8 @@
         else if (rocks.some(([cx, cy, r]) => (x - cx) ** 2 + (y - cy) ** 2 < (r + 5) ** 2))
           ship.result = 'Hit debris';
         else if (planets.some(([cx, cy, r]) => (x - cx) ** 2 + (y - cy) ** 2 < (r + 5) ** 2))
-          ship.result = 'Impact';
+          ship.result = course.holes?.some(([cx, cy, r]) => (x - cx) ** 2 + (y - cy) ** 2 < (r + 5) ** 2)
+            ? 'Lost to gravity' : 'Impact';
         else if (x < 0 || x > 1000 || y < 0 || y > 600) ship.result = 'Off course';
         else if (step >= 380) ship.result = 'Lost contact';
       }
@@ -390,6 +429,7 @@
         let distance = 0;
         while (!copy.result && distance < limit) {
           advance(copy, course);
+          if (copy.jumps !== ship.jumps) return { points, result: '' };
           distance += Math.hypot(copy.vx, copy.vy);
           if (distance <= limit) points.push([copy.x, copy.y, distance]);
         }
@@ -403,30 +443,13 @@
       const angle = el('angle'),
         action = el('action'),
         message = el('message');
-      let lidar = false, mint, ice, amber, coral, dark, bonus;
-      const styleKey = 'loworbit.radar';
-      try { lidar = localStorage.getItem(styleKey) === 'lidar'; } catch {}
-      function setStyle() {
-        document.documentElement.dataset.style = lidar ? 'lidar' : 'sunset';
-        const colors = getComputedStyle(document.documentElement);
-        [mint, ice, amber, coral, dark, bonus] = ['mint','ink','amber','danger','sky','gift']
-          .map(name => colors.getPropertyValue('--' + name).trim());
-        const label = lidar ? 'Lidar. Switch to Sunset (T)' : 'Sunset. Switch to Lidar (T)';
-        el('style').title = label;
-        el('style').setAttribute('aria-label', label);
-      }
-      el('style').onclick = () => {
-        lidar = !lidar;
-        setStyle();
-        try { localStorage.setItem(styleKey, lidar ? 'lidar' : 'sunset'); } catch {}
-        drawSky();
-        draw();
-      };
-      setStyle();
+      const colors = getComputedStyle(document.documentElement);
+      const [mint, ice, amber, coral, dark, bonus] = ['mint','ink','amber','danger','sky','gift']
+        .map(name => colors.getPropertyValue('--' + name).trim());
       const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
       let scale, portrait, pixel, mode, fuel, seed, ship, preview;
       let trail, lastTrail, lastLaunch, cellUsed, starTime, cellTime;
-      let elapsed = 0, sceneTime = 0, lastTime, paused = false, dockTime, relayTime;
+      let elapsed = 0, sceneTime = 0, lastTime, paused = false, dockTime, relayTime, jumpTime;
       const footer = document.querySelector('footer');
       const pause = el('pause');
       function random() {
@@ -471,32 +494,17 @@
         const extent = Math.hypot(canvas.width, canvas.height) / (2 * scale) + 360;
         const [cx, cy] = primary();
         bg.save();
-        if (lidar) {
-          bg.translate(cx, cy);
-          bg.rotate(-.25);
-          for (let r = 64; r < extent * 2.2; r += 36) {
-            bg.beginPath();
-            bg.ellipse(0, 0, r, r * .46, 0, 0, tau);
-            bg.strokeStyle = mint + (r % 144 === 64 ? '44' : '20');
-            bg.lineWidth = .8 * pixel;
-            bg.stroke();
-          }
-        } else {
-          bg.translate(500, 300);
-          const spacing = pixel > 1.6 ? 40 : 25;
-          const limit = Math.ceil(extent / spacing) * spacing;
-          bg.fillStyle = mint + '45';
-          for (let x = -limit; x <= limit; x += spacing) {
-            for (let y = -limit; y <= limit; y += spacing) {
-              bg.fillRect(x, y, 1.35 * pixel, 1.35 * pixel);
-              if (x % (spacing * 4) || y % (spacing * 4)) continue;
-              line(bg, x - 4, y, x + 4, y, mint + '69', pixel);
-              line(bg, x, y - 4, x, y + 4, mint + '69', pixel);
-            }
-          }
+        bg.translate(cx, cy);
+        bg.rotate(-.25);
+        for (let r = 64; r < extent * 2.2; r += 36) {
+          bg.beginPath();
+          bg.ellipse(0, 0, r, r * .46, 0, 0, tau);
+          bg.strokeStyle = mint + (r % 144 === 64 ? '44' : '20');
+          bg.lineWidth = .8 * pixel;
+          bg.stroke();
         }
         bg.restore();
-        for (let i = 0; i < (lidar ? 680 : 110); i++) {
+        for (let i = 0; i < 680; i++) {
           const x = 500 + (random() - .5) * 2 * extent, y = 300 + (random() - .5) * 2 * extent;
           const size = (.4 + random() ** 3) * Math.max(.85, pixel * .7);
           circle(bg, x, y, size, i % 9 ? mint + '6a' : ice);
@@ -524,20 +532,6 @@
         }
         ctx.fill();
       }
-      function stripes(r, t) {
-        const rows = Math.max(7, Math.floor(2 * r / Math.max(6, pixel * 3.2)));
-        const step = 2 * r / rows;
-        for (let i = 0; i < rows; i++) {
-          const y = -r + (i + .5) * step;
-          const edge = Math.sqrt(r * r - y * y);
-          const light = .5 + .5 * Math.cos(i * .32 - t * 1.5);
-          ctx.fillStyle = i < rows * .26 ? amber : mint;
-          ctx.globalAlpha = .8 + light * .2;
-          const width = step * (.59 - .25 * y / r + .09 * light);
-          ctx.fillRect(-edge, y - width * .5, edge * 2, width);
-        }
-        ctx.globalAlpha = 1;
-      }
       function planet([x, y, r], t, ringed) {
         const stroke = Math.max(1.7, pixel * 1.45);
         ctx.save();
@@ -546,25 +540,88 @@
         function ring(front) {
           if (!ringed) return;
           const tilt = -.25 + Math.sin(t * .45) * .045;
-          for (const radius of lidar ? [1.54] : [1.4,1.48,1.68]) {
-            ctx.beginPath();
-            ctx.ellipse(0, 0, r * radius, r * radius * .18, tilt, front ? 0 : Math.PI, front ? Math.PI : tau);
-            ctx.lineWidth = stroke * 2.6;
-            ctx.strokeStyle = dark;
-            ctx.stroke();
-            ctx.strokeStyle = amber;
-            ctx.lineWidth = stroke * (lidar ? 1.25 : .85);
-            ctx.stroke();
-          }
+          ctx.beginPath();
+          ctx.ellipse(0, 0, r * 1.54, r * .28, tilt, front ? 0 : Math.PI, front ? Math.PI : tau);
+          ctx.lineWidth = stroke * 2.6;
+          ctx.strokeStyle = dark;
+          ctx.stroke();
+          ctx.strokeStyle = amber;
+          ctx.lineWidth = stroke * 1.25;
+          ctx.stroke();
         }
         ring(false);
         circle(ctx, 0, 0, r, dark);
         ctx.save();
-        if (lidar) globe(r, t, stroke);
-        else stripes(r, t);
+        globe(r, t, stroke);
         ctx.restore();
         ring(true);
         ctx.restore();
+      }
+      function blackHole([x, y, r], t) {
+        ctx.save();
+        ctx.translate(x, y);
+        if (portrait) ctx.rotate(Math.PI / 2);
+        const stroke = Math.max(1.7, pixel * 1.4);
+        const glow = ctx.createRadialGradient(0, 0, r, 0, 0, r * 2.45);
+        glow.addColorStop(0, '#ff926c99');
+        glow.addColorStop(.28, '#ff418f55');
+        glow.addColorStop(1, '#c136ff00');
+        circle(ctx, 0, 0, r * 2.45, glow);
+        // Tilt the disk away from the nearest relay so its number stays visible.
+        const nearby = levels[level].gates.find(([u,v]) => Math.hypot(u-x,v-y) < 116);
+        if (nearby) {
+          const direction = Math.atan2(nearby[1] - y, nearby[0] - x);
+          ctx.rotate(direction + (portrait ? 0 : Math.PI / 2));
+        } else ctx.rotate(-.29);
+        for (let j = 0; j < 5; j++) {
+          const a = t * (1.7 - j * .25) + j * 2;
+          const radius = r * (1.18 + j * .18);
+          arc(ctx, radius, a, a + 2.9, j % 2 ? '#f470ffa6' : '#ff966eaa', stroke * .72);
+        }
+        ctx.beginPath();
+        ctx.ellipse(0, 0, r * 2.4, r * .38, 0, 0, tau);
+        ctx.lineWidth = stroke * 1.6;
+        ctx.strokeStyle = amber;
+        ctx.stroke();
+        circle(ctx, 0, 0, r, '#010209');
+        circle(ctx, 0, 0, r, '#ffc696', stroke * 1.6);
+        for (let j = 0; j < 15; j++) {
+          const a = tau * j / 15 + t * 1.7;
+          if (Math.abs(Math.cos(a)) < .44) continue;
+          circle(ctx, r * 2.25 * Math.cos(a), r * .36 * Math.sin(a), stroke, ice);
+        }
+        ctx.restore();
+      }
+      function wormhole([x,y,X,Y], i, t) {
+        const color = i ? '#c29aff' : '#75ffbc';
+        const w = Math.max(1.8, pixel * 1.6);
+        const used = i < ship.jumps;
+        function mouth(cx, cy, exit) {
+          ctx.save();
+          ctx.translate(cx, cy);
+          if (portrait) ctx.rotate(Math.PI / 2);
+          if (used) ctx.globalAlpha = .45;
+          circle(ctx, 0, 0, 30, dark);
+          circle(ctx, 0, 0, 30, color + '85', w * .7);
+          const step = (t * .8) % 1;
+          const radius = 16 + (exit ? step : 1 - step) * 14;
+          circle(ctx, 0, 0, radius, color + '9c', w);
+          ctx.fillStyle = color;
+          ctx.font = 'bold ' + Math.max(17, 12 * pixel) + 'px Consolas, monospace';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(i ? 'B' : 'A', 0, 0);
+          ctx.rotate((exit ? -1 : 1) * t * .42);
+          for (let j = 0; j < 3; j++) {
+            ctx.rotate(tau / 3);
+            arc(ctx, 30, .32, 1.8, color, w);
+            for (const dy of [-7,7]) line(ctx, exit ? 33 : 41, dy, exit ? 41 : 33, 0, color, w);
+          }
+          ctx.restore();
+          if (used && i === ship.jumps - 1) ping(cx, cy, 26, (sceneTime - jumpTime) / 420, color);
+        }
+        mouth(x, y, false);
+        mouth(X, Y, true);
       }
       function debris([x, y, r], t, seedX) {
         ctx.save();
@@ -595,6 +652,10 @@
             line(ctx, 0, 0, length, 0, coral + '40', w * 5);
             line(ctx, 0, 0, length, 0, coral, w * 2.4);
             line(ctx, 0, 0, length, 0, ice, w * .6);
+            const closed = period / 2 - 2 * halfOpen;
+            const span = ((remaining + closed) % (period / 2)) / (2 * closed);
+            for (const pos of [span, 1 - span])
+              line(ctx, length * pos, -7, length * pos, 7, coral, w);
           } else {
             // The ticks converge on the middle as the laser is about to fire.
             ctx.setLineDash([3 * pixel, 5 * pixel]);
@@ -662,7 +723,7 @@
         ctx.restore();
       }
       function primary() {
-        return levels[level].planets.reduce((a, b) => a[2] > b[2] ? a : b);
+        return (levels[level].holes ?? levels[level].planets).reduce((a, b) => a[2] > b[2] ? a : b);
       }
       function drawSky() {
         seed = 4589 + level;
@@ -681,13 +742,6 @@
         shade.addColorStop(1, '#0000058c');
         bg.fillStyle = shade;
         bg.fillRect(0, 0, w, h);
-        if (!lidar) {
-          const unit = pixel * scale;
-          bg.fillStyle = mint + '07';
-          for (let i = 0; i < h; i += 4 * unit) bg.fillRect(0, i, w, unit);
-          for (let i = 0; i < w; i += 10 * unit)
-            line(bg, i, h - 4 * unit, i, h - (i % (100 * unit) < 1 ? 14 : 8) * unit, mint + '57', unit);
-        }
       }
       function drawTracks(course, frame, tick) {
         function trailFor(group, index, color) {
@@ -758,13 +812,10 @@
         }
         ctx.scale(factor, factor);
         circle(ctx, 0, 0, 46, dark);
-        if (!lidar) circle(ctx, 0, 0, 46, amber, stroke);
         for (let i = 0; i < 4; i++) {
           ctx.rotate(Math.PI / 2);
-          if (lidar) {
-            line(ctx, 45, 45, 45, 22, amber, stroke * 1.3);
-            line(ctx, 45, 45, 22, 45, amber, stroke * 1.3);
-          }
+          line(ctx, 45, 45, 45, 22, amber, stroke * 1.3);
+          line(ctx, 45, 45, 22, 45, amber, stroke * 1.3);
           if (mode === 'dock') arc(ctx, 52, .35, 1.22, amber, stroke * 1.6);
         }
         ctx.rotate(.3 + t * .22);
@@ -858,27 +909,17 @@
         const extent = Math.hypot(canvas.width, canvas.height) / scale;
         ctx.save();
         ctx.globalAlpha = intensity;
-        if (lidar) {
-          ctx.translate(cx, cy);
-          ctx.rotate(progress * tau - Math.PI);
-          const beam = ctx.createConicGradient(0, 0, 0);
-          beam.addColorStop(.87, mint + '00');
-          beam.addColorStop(1, mint + '34');
-          ctx.beginPath();
-          ctx.moveTo(0, 0);
-          ctx.arc(0, 0, extent, -.8, 0);
-          ctx.fillStyle = beam;
-          ctx.fill();
-          line(ctx, 0, 0, extent, 0, mint + '92', 1.1 * pixel);
-        } else {
-          const x = progress * 1000;
-          const beam = ctx.createLinearGradient(x - 172, 0, x, 0);
-          beam.addColorStop(0, mint + '00');
-          beam.addColorStop(1, mint + '26');
-          ctx.fillStyle = beam;
-          ctx.fillRect(x - 172, -extent, 172, extent * 2);
-          line(ctx, x, -extent, x, extent, mint + '75', pixel);
-        }
+        ctx.translate(cx, cy);
+        ctx.rotate(progress * tau - Math.PI);
+        const beam = ctx.createConicGradient(0, 0, 0);
+        beam.addColorStop(.87, mint + '00');
+        beam.addColorStop(1, mint + '34');
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.arc(0, 0, extent, -.8, 0);
+        ctx.fillStyle = beam;
+        ctx.fill();
+        line(ctx, 0, 0, extent, 0, mint + '92', 1.1 * pixel);
         ctx.restore();
       }
       function scan(progress) {
@@ -887,26 +928,24 @@
         sweep(progress, .8);
         if (course.dynamic && lastLaunch !== null) {
           ctx.save();
-          if (lidar) {
-            ctx.translate(cx,cy);
-            ctx.rotate(lastLaunch / period * tau - Math.PI);
-            line(ctx, 260, 0, 291, 0, ice, 2 * pixel);
-          } else {
-            const x = lastLaunch / period * 1000;
-            line(ctx, x, 560, x, 588, ice, 2 * pixel);
-          }
+          ctx.translate(cx,cy);
+          ctx.rotate(lastLaunch / period * tau - Math.PI);
+          line(ctx, 260, 0, 291, 0, ice, 2 * pixel);
           ctx.restore();
         }
         const contacts = [[896, at(course, ship.phase).dock, course.dockRadius], ...(course.gates || [])];
         for (const [x, y, radius = course.relayRadius] of contacts) {
-          const contact = lidar ? Math.atan2(y - cy, x - cx) / tau + .5 : x / 1000;
+          const contact = Math.atan2(y - cy, x - cx) / tau + .5;
           ping(x, y, radius, ((progress - contact + 1) % 1) * 5, amber);
         }
       }
       function trace(points, color, width) {
         if (!points.length) return;
         ctx.beginPath();
-        for (const [x, y] of points) ctx.lineTo(x, y);
+        for (const [x, y, jump] of points) {
+          if (jump) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
         ctx.strokeStyle = color;
         ctx.lineWidth = width;
         ctx.stroke();
@@ -917,26 +956,17 @@
         if (mode !== 'aim' && mode !== 'flight') return;
         const radius = Math.max(2.5, 1.7 * pixel);
         const limit = forecast[level];
-        let prev = [ship.x, ship.y];
         let last = mode === 'aim' ? 65 : 28;
         ctx.save();
         for (const [x, y, distance] of preview.points) {
           if (distance - last < Math.max(13, 7 * pixel)) continue;
           last = distance;
           ctx.globalAlpha = Math.min(1, (limit - distance) / (limit * .22) + .08);
-          ctx.save();
-          ctx.translate(x, y);
-          if (!lidar) {
-            ctx.rotate(Math.atan2(y - prev[1], x - prev[0]));
-            prev = [x, y];
-          }
-          ctx.fillStyle = lidar ? amber : mint;
-          const w = lidar ? radius : radius * 1.9;
-          ctx.fillRect(-w, -radius * .88, w * 2, radius * 1.76);
-          ctx.restore();
+          ctx.fillStyle = amber;
+          ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
         }
         ctx.restore();
-        if (preview.result === 'Impact' || preview.result.startsWith('Hit ')) {
+        if (preview.result === 'Impact' || preview.result === 'Lost to gravity' || preview.result.startsWith('Hit ')) {
           const [x, y] = preview.points.at(-1), d = Math.max(7, 5 * pixel);
           circle(ctx, x, y, d * 1.5, dark);
           line(ctx, x - d, y - d, x + d, y + d, coral, 2.5 * pixel);
@@ -957,21 +987,27 @@
         if (moving && mode === 'aim') scan(course.dynamic ? ship.phase / period : (t / 5) % 1);
         if (moving && mode === 'flight') {
           const [cx, cy] = primary();
-          sweep(lidar ? Math.atan2(y - cy, x - cx) / tau + .5 : x / 1000, .6);
+          sweep(Math.atan2(y - cy, x - cx) / tau + .5, .6);
         }
         const tick = ship.phase + ship.step;
         const frame = fraction ? positions(course, tick + fraction) : at(course, tick);
         if (course.dynamic) drawTracks(course, frame, tick);
         const main = course.planets.indexOf(primary());
         const rings = !course.moon && !(portrait && course.laser);
-        frame.planets.forEach((body, i) => planet(body, t, i === main && rings));
+        frame.planets.forEach((body, i) => {
+          if (course.holes?.includes(body)) blackHole(body, t);
+          else planet(body, t, i === main && rings);
+        });
         frame.rocks.forEach((rock, i) => debris(rock, t, course.rocks[i][0]));
         hazards(course, frame, tick, t);
         station(course, frame, t);
         if (mode === 'aim') bearing(x, y);
         route();
-        if (!ship.star) pickup(course.star, true, t);
-        else if (!stars.has(level)) ping(...course.star, 18, (sceneTime - starTime) / 550, amber);
+        course.tunnels?.forEach((tunnel, i) => wormhole(tunnel, i, t));
+        if (course.star) {
+          if (!ship.star) pickup(course.star, true, t);
+          else if (!stars.has(level)) ping(...course.star, 18, (sceneTime - starTime) / 550, amber);
+        }
         if (course.cell) {
           if (!cellUsed) pickup(course.cell, false, t);
           else ping(...course.cell, 18, (sceneTime - cellTime) / 550, bonus);
@@ -1019,24 +1055,53 @@
       };
       const saveKey = 'loworbit.completed.v1';
       const starKey = 'loworbit.stars.v1';
-      let completed = 0, stars = new Set();
+      const bonusKey = 'loworbit.bonuses.v1';
+      const starMenu = el('stars'), extra = el('extra');
+      let completed = 0, nextFlight = 0;
+      function savedIds(key, count) {
+        try {
+          const ids = JSON.parse(localStorage.getItem(key));
+          if (Array.isArray(ids)) return new Set(ids.filter(i => Number.isInteger(i) && i >= 0 && i < count));
+        } catch {}
+        return new Set();
+      }
       try {
         const saved = Number(localStorage.getItem(saveKey));
-        if (Number.isInteger(saved) && saved > 0 && saved <= levels.length) completed = saved;
-        const ids = JSON.parse(localStorage.getItem(starKey));
-        if (Array.isArray(ids)) stars = new Set(ids.filter(i => Number.isInteger(i) && i >= 0 && i < completed));
+        if (Number.isInteger(saved) && saved > 0 && saved <= campaignLength) completed = saved;
       } catch {}
-      level = Math.min(completed, levels.length - 1);
+      const stars = savedIds(starKey, completed);
+      const cleared = savedIds(bonusKey, bonuses.length);
+      level = Math.min(completed, campaignLength - 1);
       function refreshFlights() {
-        el('current').textContent = String(level + 1).padStart(2, '0');
-        el('total').textContent = ' / ' + levels.length;
+        const bonusIndex = level - campaignLength;
+        el('current').textContent = bonusIndex >= 0 ? 'B' + (bonusIndex + 1) : String(level + 1).padStart(2, '0');
+        el('total').textContent = ' / ' + (bonusIndex >= 0 ? bonuses.length : campaignLength);
         picker.replaceChildren();
-        levels.forEach(({ name }, i) => {
-          const option = new Option(name + (stars.has(i) ? ' ★' : i < completed ? ' ✓' : ' ▾'), i);
-          option.disabled = i > completed;
-          picker.add(option);
+        const tally = new Option('★' + stars.size, '');
+        tally.hidden = true;
+        starMenu.replaceChildren(tally);
+        starMenu.setAttribute('aria-label', stars.size + ' stars. Choose a bonus flight');
+        const group = document.createElement('optgroup');
+        group.label = 'Bonus flights';
+        const bonusGroup = group.cloneNode();
+        starMenu.append(bonusGroup);
+        levels.forEach(({ name, cost }, i) => {
+          if (cost) {
+            const locked = stars.size < cost;
+            const done = cleared.has(i - campaignLength);
+            const option = new Option(name + (locked ? ' · ' + cost + ' ★' : done ? ' ✓' : ' ▾'), i);
+            option.disabled = locked;
+            group.append(option);
+            bonusGroup.append(option.cloneNode(true));
+          } else {
+            const option = new Option(name + (stars.has(i) ? ' ★' : i < completed ? ' ✓' : ' ▾'), i);
+            option.disabled = i > completed;
+            picker.add(option);
+          }
         });
+        picker.append(group);
         picker.value = level;
+        starMenu.value = '';
         picker.style.width = 'calc(' + picker.selectedOptions[0].text.length + 'ch + 4px)';
       }
       function forecastPath() {
@@ -1044,7 +1109,8 @@
       }
       function aim() {
         mode = 'aim';
-        footer.classList.remove('flying');
+        footer.classList.remove('flying', 'docked');
+        extra.hidden = true;
         action.disabled = angle.disabled = throttle.disabled = false;
         plus.disabled = angle.value === angle.max;
         minus.disabled = angle.value === angle.min;
@@ -1056,10 +1122,11 @@
         ship = launch(+angle.value, speed, Math.floor(sceneTime / stepTime) % period);
         forecastPath();
         message.dataset.state = '';
-        if (!level) message.textContent = 'Drag to aim for the station.';
-        else if (level < 3) message.textContent = 'Cross ring 1. The star is optional.';
+        if (course.cost) message.textContent = course.hint;
+        else if (!level) message.textContent = 'Drag to aim for the station.';
+        else if (level < 3) message.textContent = 'Cross ring 1. Stars unlock bonuses.';
         else if (level === 3) message.textContent = 'Fly through + for an extra launch.';
-        else if (level === 5) message.textContent = 'A solid laser destroys the probe.';
+        else if (level === 5) message.textContent = 'Cross while the laser is dashed.';
         else if (level === 8) message.textContent = 'Pass the mine as it shrinks.';
         else if (course.track) message.textContent = 'Lead the moving station.';
         else if (level === 6) message.textContent = 'Tap the speed to change your arc.';
@@ -1103,18 +1170,45 @@
           tone(523, 523, .35);
           tone(784, 784, .46, .1);
           tone(1047, 1047, .6, .2);
-          completed = Math.max(completed, level + 1);
-          if (ship.star) stars.add(level);
+          footer.classList.add('docked');
+          const inBonus = level >= campaignLength;
+          const before = stars.size;
+          if (inBonus) cleared.add(level - campaignLength);
+          else {
+            completed = Math.max(completed, level + 1);
+            if (ship.star) stars.add(level);
+          }
           try {
             localStorage.setItem(saveKey, completed);
             localStorage.setItem(starKey, JSON.stringify([...stars]));
+            localStorage.setItem(bonusKey, JSON.stringify([...cleared]));
           } catch {}
           refreshFlights();
-          const last = level === levels.length - 1;
+          const unlocked = bonuses.find(b => b.cost > before && b.cost <= stars.size);
+          const pending = bonuses.find((b,i) => b.cost <= stars.size && !cleared.has(i));
+          const target = unlocked ?? pending;
+          const next = bonuses.find(b => b.cost > stars.size);
+          const finished = cleared.size === bonuses.length && stars.size === campaignLength;
           message.dataset.state = 'lock';
-          const result = last ? 'All ' + levels.length + ' stations reached.' : 'Docked.';
-          message.textContent = result + (ship.star ? ' ★ ' + stars.size + '/' + levels.length : '');
-          action.textContent = last ? 'Play again' : 'Next flight';
+          if (finished) message.textContent = 'All 20 flights complete. ★ 15/15';
+          else if (unlocked) message.textContent = unlocked.name + ' unlocked! ★ ' + stars.size;
+          else if (inBonus) message.textContent = 'Docked. Bonuses ' + cleared.size + '/' + bonuses.length;
+          else if (level === campaignLength - 1) message.textContent = 'All 15 stations reached. ★ ' + stars.size + '/15';
+          else if (next) message.textContent = 'Docked. ★ ' + stars.size + '/' + next.cost + ' for ' + next.name;
+          else message.textContent = 'Docked. ★ 15/15';
+
+          const missing = levels.findIndex((c,i) => c.star && !stars.has(i));
+          nextFlight = inBonus ? (completed < campaignLength ? completed : Math.max(0, missing))
+            : (level + 1) % campaignLength;
+          action.textContent = inBonus ? 'Main flights' : level === campaignLength - 1 ? 'Play again' : 'Next flight';
+          extra.hidden = !target;
+          if (target) {
+            extra.textContent = 'Play ' + target.name;
+            extra.onclick = () => {
+              level = levels.indexOf(target);
+              reset();
+            };
+          }
         } else {
           const reason = ship.result;
           const refund = ship.refunded;
@@ -1132,9 +1226,15 @@
         elapsed += dt;
         const before = ship.step;
         while (ship.step < Math.floor(elapsed / stepTime)) {
-          const passed = ship.passed, hadStar = ship.star;
+          const passed = ship.passed, hadStar = ship.star, jumps = ship.jumps;
           advance(ship, levels[level]);
-          trail.push([ship.x, ship.y]);
+          const jumped = jumps !== ship.jumps;
+          trail.push([ship.x, ship.y, jumped]);
+          if (jumped) {
+            jumpTime = sceneTime;
+            tone(1200, 120, .16);
+            tone(190, 1150, .24, .12);
+          }
           if (ship.star && !hadStar && !stars.has(level)) {
             starTime = sceneTime;
             tone(880, 1320, .28);
@@ -1178,7 +1278,7 @@
       }
       action.onclick = () => {
         if (mode === 'dock') {
-          level = (level + 1) % levels.length;
+          level = nextFlight;
           reset();
           return;
         }
@@ -1204,10 +1304,12 @@
         tone(135, 480, .42);
         draw();
       };
-      picker.onchange = () => {
-        level = Number(picker.value);
+      picker.onchange = starMenu.onchange = (event) => {
+        const menu = event.target;
+        if (menu.value === '' || menu.selectedOptions[0].disabled) return;
+        level = Number(menu.value);
         reset();
-        picker.blur();
+        menu.blur();
       };
       throttle.onclick = () => {
         speed = speeds[(speeds.indexOf(speed) + 1) % speeds.length];
@@ -1247,8 +1349,7 @@
       });
       window.addEventListener('keydown', (e) => {
         if (e.ctrlKey || e.altKey || e.metaKey || (e.repeat && e.key === ' ')) return;
-        if (e.target === picker) return;
-        if (e.code === 'KeyT' && !e.repeat) el('style').click();
+        if (e.target === picker || e.target === starMenu) return;
         if (e.code === 'KeyP' && !e.repeat) setPaused(!paused);
         if (e.key.toLowerCase() === 'm' && !sound.hidden && !e.repeat) sound.click();
         if (e.key.toLowerCase() === 's' && !throttle.hidden) throttle.click();

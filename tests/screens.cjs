@@ -7,48 +7,38 @@ const runs = require('./routes.cjs');
   const browser = await chromium.launch({channel: 'chrome'});
   try {
     const page = await browser.newPage();
-    // Advance the actual game by hand so the two radars show the same instant.
+    // Advance the actual game by hand for repeatable screenshots.
     await page.addInitScript(() => { window.requestAnimationFrame = () => 0; });
     await page.goto(pathToFileURL('index.html').href);
-    const sheet = await browser.newPage();
-    async function compare(name, width, height, scenes) {
+    for (const [flight, steps, width, height, file] of [
+      [16, 0, 1280, 800, 'redshift'],
+      [18, 262, 1280, 800, 'binary'],
+      [20, 0, 405, 720, 'eventide'],
+      [20, 207, 405, 720, 'wormholes'],
+    ]) {
       await page.setViewportSize({width, height});
-      const shots = [];
-      for (const [flight, steps, phase] of scenes) {
-        const [angle, speed, tick] = runs[flight - 1];
-        for (const dots of [false, true]) {
-          const status = await page.evaluate(([i,a,v,t,steps,dots]) => {
-            level = completed = i;
-            stars = new Set(Array.from({length: i}, (_, j) => j));
-            reset();
-            resize();
-            sceneTime = t * stepTime;
-            speed = v;
-            angle.value = a;
-            aim();
-            if (lidar !== dots) el('style').click();
-            if (steps) {
-              action.click();
-              for (let j = 0; j < (steps === 'dock' ? 380 : steps) && mode === 'flight'; j++) {
-                sceneTime += stepTime;
-                fly(stepTime);
-              }
-              if (mode === 'dock') sceneTime += 160;
-              draw();
-            }
-            return mode;
-          }, [flight-1,angle,speed,phase ?? tick,steps,dots]);
-          assert.equal(status, steps === 'dock' ? 'dock' : steps ? 'flight' : 'aim');
-          shots.push((await page.screenshot()).toString('base64'));
+      const mode = await page.evaluate(([i,[a,v,t],steps]) => {
+        completed = campaignLength;
+        for (let j = 0; j < campaignLength; j++) stars.add(j);
+        level = i;
+        reset();
+        resize();
+        sceneTime = t * stepTime;
+        speed = v;
+        if (steps) angle.value = a;
+        aim();
+        if (steps) {
+          action.click();
+          for (let j = 0; j < steps && mode === 'flight'; j++) {
+            sceneTime += stepTime;
+            fly(stepTime);
+          }
+          draw();
         }
-      }
-      await sheet.setViewportSize({width: width * 2, height: height * scenes.length});
-      await sheet.setContent('<style>body{margin:0;display:grid;grid-template-columns:1fr 1fr}</style>' +
-        shots.map(s => '<img src="data:image/png;base64,' + s + '">').join(''));
-      await sheet.screenshot({path: 'screenshots/' + name + '.png'});
+        return mode;
+      }, [flight - 1, runs[flight - 1], steps]);
+      assert.equal(mode, steps ? 'flight' : 'aim');
+      await page.screenshot({path: 'screenshots/' + file + '.png'});
     }
-    await compare('radars', 405, 720, [[1,0,96],[13,0,195]]);
-    await compare('slingshot', 405, 720, [[9,165],[15,'dock']]);
-    await compare('switchback', 1120, 700, [[12,148]]);
   } finally { await browser.close(); }
 })();

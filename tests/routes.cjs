@@ -18,6 +18,11 @@ const runs = [
   [-40, 5.1, 48],
   [11, 3.2, 440],
   [58, 3.2, 272],
+  [46, 5.1, 259],
+  [41, 4, 358],
+  [60, 5.1, 302],
+  [-50, 5.1, 128],
+  [45, 5.1, 376],
 ];
 module.exports = runs;
 if (require.main !== module) return;
@@ -35,7 +40,8 @@ for (const [i, course] of levels.entries()) {
   for (const { planets, rocks, dock } of course.frames) {
     const bodies = [...planets, ...rocks, [896, dock, course.dockRadius],
       ...(course.gates ?? []).map(([x,y])=>[x,y,course.relayRadius]),
-      [...course.star,21], ...(course.cell ? [[...course.cell,21]] : []), ...(course.mine ? [course.mine] : [])];
+      ...(course.tunnels ?? []).flatMap(([x,y,X,Y])=>[[x,y,30],[X,Y,30]]),
+      ...(course.star ? [[...course.star,21]] : []), ...(course.cell ? [[...course.cell,21]] : []), ...(course.mine ? [course.mine] : [])];
     for (const [j, [x, y, r]] of bodies.entries()) {
       if (course.laser) {
         const [u,v,U,V] = course.laser;
@@ -70,6 +76,8 @@ for (const [i, course] of levels.entries()) {
     }
   }
   assert.ok(openings.size > 0 && (!course.dynamic || openings.size < period), course.name);
+  if (course.holes) assert.ok(outcomes.has('Lost to gravity'), course.name);
+  if (course.cost) assert.ok(openings.size < 85, 'Too many bonus openings on ' + course.name);
   assert.ok(unstarred, 'No route without the star on ' + course.name);
   if (course.mine) assert.ok(outcomes.has('Hit mine'), course.name);
   if (course.laser) assert.ok(outcomes.has('Hit laser'), course.name);
@@ -89,7 +97,8 @@ for (const [i, course] of levels.entries()) {
     assert.equal(probe.result, 'Docked', course.name + ' offset ' + delay);
     assert.equal(probe.passed, course.gates?.length ?? 0);
     if (!delay) {
-      assert.ok(probe.star, 'Star out of reach on ' + course.name);
+      assert.equal(probe.star, !!course.star, course.name);
+      assert.equal(probe.jumps, course.tunnels?.length ?? 0);
       assert.equal(probe.cell, !!course.cell);
     }
     if (!delay) console.log(course.name, openings.size + '/' + course.frames.length, 'open ticks,', probe.step * stepTime, 'ms');
