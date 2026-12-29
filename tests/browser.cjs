@@ -49,7 +49,7 @@ const { pathToFileURL } = require('node:url');
     await action.click();
     assert.equal(await page.locator('.spent').count(), 0);
     const runs = require('./routes.cjs');
-    for (const [i, [a,v,...holds]] of runs.entries()) {
+    for (const [i, [a,v,phase]] of runs.entries()) {
       assert.equal(await select.inputValue(), String(i));
       if (i===6 || i===12) {
         await page.reload();
@@ -59,7 +59,7 @@ const { pathToFileURL } = require('node:url');
       for (let j=0; j<3 && await page.evaluate(()=>speed)!==v; j++) await page.click('#speed');
       await aim(a);
       assert.ok(!/target|lock/i.test(await page.textContent('#message')));
-      await page.emulateMedia({reducedMotion: i===2 ? 'reduce' : 'no-preference'});
+      await page.emulateMedia({reducedMotion: i===5 ? 'reduce' : 'no-preference'});
       if (i === 0) await page.screenshot({path:'screenshots/flight-1.jpg',quality:96});
       if (i === 8) {
         for (const [width,height] of [[320,568],[568,320],[390,844],[844,390]]) {
@@ -67,9 +67,9 @@ const { pathToFileURL } = require('node:url');
           await page.waitForTimeout(120);
           if (width===320) {
             await page.click('#minus');
-            assert.equal(await page.inputValue('#angle'),'42');
+            assert.equal(await page.inputValue('#angle'), String(a-1));
             await page.click('#plus');
-            assert.equal(await page.inputValue('#angle'),'43');
+            assert.equal(await page.inputValue('#angle'), String(a));
           }
           assert.ok(await page.evaluate(()=>[...document.querySelectorAll('button,select,input,output,p')].every(e=>{
             const r = e.getBoundingClientRect();
@@ -77,6 +77,20 @@ const { pathToFileURL } = require('node:url');
           })));
         }
         await page.setViewportSize({width:390,height:844});
+      }
+      if (i === 3) {
+        await key('p');
+        const stopped = await page.evaluate(()=>ship.phase);
+        await page.waitForTimeout(140);
+        assert.equal(await page.evaluate(()=>ship.phase),stopped);
+        await key('p');
+        await page.waitForFunction(()=>ship.phase >= 116 && ship.phase <= 125);
+        await action.click();
+        await mode('aim');
+        assert.match(await page.textContent('#message'), /Hit debris/);
+      }
+      if (i>=3) {
+        await page.waitForFunction(t=>ship.phase>=t-5 && ship.phase<=t+2, phase);
       }
       if (i===0) await key('Space');
       else await action.click();
@@ -92,21 +106,9 @@ const { pathToFileURL } = require('node:url');
         await page.waitForFunction(()=>ship.step>=36);
         await page.screenshot({path:'screenshots/portrait.jpg', quality:96});
       }
-      for (const [at, signed] of holds) {
-        const direction = signed < 0 ? 'ArrowLeft' : 'ArrowRight';
-        const before = await page.evaluate(()=>ship.burns);
-        const box = await page.locator(signed < 0 ? '#left' : '#right').boundingBox();
-        const pointer = i === 1 || i === 2;
-        if (pointer) await page.mouse.move(box.x + box.width/2, box.y + box.height/2);
-        await page.waitForFunction(n=>ship.step>=n,at);
-        if (pointer) await page.mouse.down();
-        else await page.keyboard.down(direction);
-        await page.waitForFunction(n=>ship.burns<=n,before - Math.abs(signed));
-        if (pointer) await page.mouse.up();
-        else await page.keyboard.up(direction);
-        if ((i===11 || i===14) && at===holds[0][0]) {
-          await page.screenshot({path:'screenshots/flight-'+(i+1)+'.jpg',quality:96});
-        }
+      if (i===11 || i===14) {
+        await page.waitForFunction(()=>ship.step>=84);
+        await page.screenshot({path:'screenshots/flight-'+(i+1)+'.jpg',quality:96});
       }
       await page.waitForFunction(()=>mode!=='flight');
       assert.equal(await page.evaluate(()=>mode),'dock','Flight '+(i+1)+' '+await page.textContent('#message'));

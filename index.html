@@ -159,29 +159,8 @@
       }
       #action:enabled:hover { background: #ffda98; color: var(--sky); }
       #action:focus-visible { outline-color: white; }
-      footer.flying > :not(#message, #helm) { display: none; }
-      footer:not(.flying) #helm { display: none; }
-      #helm {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        width: min(94vw, 460px);
-        gap: 12px;
-      }
-      #helm button {
-        color: var(--mint);
-        border: 1px solid currentColor;
-        width: 28%;
-        border-radius: 2px;
-        user-select: none;
-        -webkit-user-select: none;
-        touch-action: none;
-      }
-      #helm button:hover { color: white; }
-      #helm button.firing { color: var(--sky); background: var(--mint); }
-      #burns { text-align: center; color: var(--amber); font-size: .94rem; }
-      #reserve { height: 5px; background: #394536; margin: 6px auto 0; width: min(25vw, 130px); }
-      #reserve i { display: block; height: 100%; background: var(--amber); }
+      footer.flying > :not(#message) { display: none; }
+      footer.flying #message { width: auto; margin-bottom: 10px; }
       #pause[aria-pressed="true"] { color: var(--amber); }
       @media (max-width: 680px), (max-height: 510px) {
         :root { font-size: 14px; }
@@ -218,15 +197,12 @@
         header { top: 0; }
         footer { bottom: 1px; }
         #message { font-size: .93rem; width: 31vw; }
-        #helm { width: min(58vw, 440px); gap: 4px; }
-        #reserve { width: min(18vw, 100px); }
       }
       @media (max-height: 510px) and (max-width: 590px) {
         #angle { display: none; }
       }
       @media (max-height: 510px) and (max-width: 440px) {
         #message { width: 100%; }
-        #helm { width: 100%; }
       }
     </style>
   </head>
@@ -264,90 +240,99 @@
         <button class="fine" id="plus" aria-label="Increase angle by one degree">+</button>
         <input type="range" min="-60" max="60" step="1" id="angle" aria-label="Launch angle" />
         <button id="action">Launch</button>
-        <div id="helm">
-          <button id="left" aria-label="Turn left" title="Turn left (A or left arrow)">↶ Left</button>
-          <div id="burns"><span></span><div id="reserve"><i></i></div></div>
-          <button id="right" aria-label="Turn right" title="Turn right (D or right arrow)">Right ↷</button>
-        </div>
       </footer>
     </main>
     <script>
       'use strict';
-      // Each planet has a center, surface radius and gravity strength.
+      // Planet data is [x, y, radius, gravity]. Optional motion is [x radius, y radius, phase in turns].
       const levels = [
-        { name: 'First light', dock: 172, aim: -39, burns: 12,
+        { name: 'First light', dock: 172, aim: -39,
           planets: [[500,332,135,820], [700,477,37,85]] },
-        { name: 'Underside', dock: 390, aim: 27, burns: 12,
-          planets: [[412,252,95,590], [659,366,99,550]], gates: [[472,528]] },
-        { name: 'Three moons', dock: 315, aim: -40, burns: 12,
-          planets: [[345,428,73,340], [577,300,116,860], [756,318,44,130]], gates: [[417,151]] },
-        { name: 'Long arc', dock: 528, aim: 28, speed: 4, burns: 12,
-          planets: [[653,371,104,832], [391,239,94,658]], gates: [[536,520]] },
-        { name: 'North pass', dock: 457, aim: -42, speed: 4, burns: 14,
+        { name: 'Underside', dock: 515, aim: 25,
+          planets: [[412,252,95,590], [659,405,115,660]], gates: [[456,526]] },
+        { name: 'Three moons', dock: 152, aim: -40,
+          planets: [[345,428,73,340], [577,300,116,860], [756,152,44,130]], gates: [[417,151]] },
+        { name: 'Long arc', dock: 350, aim: 28, speed: 4,
+          planets: [[653,371,104,832], [391,239,94,658]], gates: [[536,520]],
+          rocks: [[410,506,26,[0,61,.05]]] },
+        { name: 'North pass', dock: 237, aim: -42, speed: 4,
           planets: [[385,254,60,420], [562,505,66,462], [594,264,55,275]],
-          gates: [[360,133], [740,261]], rocks: [[492,207,21], [526,212,10], [471,182,8]] },
-        { name: 'Crosswind', dock: 305, aim: -14, speed: 4, burns: 14,
-          planets: [[547,91,64,256], [583,306,69,483]],
-          gates: [[321,400], [676,350]], rocks: [[373,249,27], [408,275,13], [351,210,10]] },
-        { name: 'Slow burn', dock: 420, aim: 47, variable: true, burns: 14,
-          planets: [[647,169,91,546], [275,344,106,636]], gates: [[419,520], [567,457]] },
-        { name: 'High road', dock: 234, aim: -49, variable: true, speed: 4, burns: 19,
-          planets: [[682,442,101,808], [420,346,108,972]],
-          gates: [[287,233], [547,87]], rocks: [[567,251,20], [584,281,9], [540,222,10]] },
-        { name: 'The hook', dock: 447, aim: 36, variable: true, burns: 19,
-          planets: [[721,425,42,315], [312,172,66,660]],
-          gates: [[287,495], [472,475], [708,537]], rocks: [[490,345,34], [535,376,14], [455,302,18]] },
-        { name: 'Needle eye', dock: 347, aim: -49, variable: true, burns: 19,
-          planets: [[712,437,42,235], [260,463,89,356], [467,366,84,750]],
-          gates: [[299,200], [559,244], [755,268]], rocks: [[499,102,25], [541,89,14], [405,128,12]] },
-        { name: 'Far side', dock: 130, aim: 54, variable: true, burns: 19,
-          planets: [[422,286,65,845], [758,257,76,595]],
-          gates: [[329,512], [591,430], [876,262]], rocks: [[581,338,32], [532,369,12], [615,315,9]] },
-        { name: 'Switchback', dock: 235, aim: 38, variable: true, burns: 22,
-          planets: [[740,202,68,816], [270,264,103,1236]],
-          gates: [[310,434], [548,192], [767,97]], rocks: [[481,185,18], [501,151,10], [631,362,31], [669,393,12]] },
-        { name: 'First pass', dock: 123, track: [382,168], aim: -45, burns: 14,
-          planets: [[455,312,115,740], [675,432,60,350]], gates: [[462,164], [735,246]] },
-        { name: 'Downlink', dock: 490, track: [230,152], aim: 10, variable: true, speed: 4, burns: 19,
-          planets: [[371,154,96,710], [552,471,86,584], [729,123,42,235]],
-          gates: [[322,378], [602,244], [784,257]], rocks: [[707,417,25], [739,442,9], [676,391,11]] },
-        { name: 'Last signal', dock: 495, track: [195,218], aim: 45, variable: true, burns: 22,
-          planets: [[319,376,98,735], [603,175,79,715], [694,486,68,535]],
-          gates: [[446,444], [562,437], [745,282]], rocks: [[426,289,27], [481,306,9], [455,349,12], [574,506,14]] },
+          gates: [[360,157], [717,184]], rocks: [[498,136,28,[22,83,.36]], [521,274,10], [409,114,10]] },
+        { name: 'Crosswind', dock: 171, aim: -14, speed: 4,
+          planets: [[547,91,64,256], [583,306,69,483,[17,48,.15]]],
+          gates: [[321,400], [709,316]], rocks: [[373,249,27], [408,275,13], [351,210,10]] },
+        { name: 'Slow burn', dock: 176, aim: 47, variable: true,
+          planets: [[647,169,91,546], [275,344,106,636]], gates: [[419,500],[560,475]],
+          moon: [1,158,20,44,.12] },
+        { name: 'High road', dock: 227, aim: -49, variable: true, speed: 4,
+          planets: [[682,442,101,808], [420,346,108,972,[0,34,.08]]],
+          gates: [[287,233], [620,175]], rocks: [[528,166,26,[23,85,.22]], [599,88,10]] },
+        { name: 'The hook', dock: 163, aim: 36, variable: true,
+          planets: [[723,452,50,400], [312,172,66,660]], moon: [0,91,16,40,.35],
+          gates: [[444,537], [840,384]], rocks: [[490,405,34], [535,431,14], [455,356,18]] },
+        { name: 'Needle eye', dock: 332, aim: -49, variable: true,
+          planets: [[712,437,42,235], [260,463,89,356], [467,351,90,760,[28,39,.2]]],
+          gates: [[299,200], [656,181]], rocks: [[490,123,24,[23,69,.7]], [562,87,14], [360,245,16]] },
+        { name: 'Far side', dock: 125, aim: 54, variable: true,
+          planets: [[422,286,65,845,[32,15,.3]], [758,291,95,665]], moon: [0,132,22,63,.38],
+          gates: [[329,512], [633,509], [884,283]], rocks: [[565,500,24,[0,68,.15]], [625,393,12], [612,373,9]] },
+        { name: 'Switchback', dock: 377, aim: 38, variable: true,
+          planets: [[740,202,68,816], [270,264,103,1236]], moon: [0,103,16,40,.66],
+          gates: [[310,434], [571,232], [895,212]], rocks: [[491,197,18], [501,169,10], [631,362,31], [669,393,12]] },
+        { name: 'First pass', dock: 495, track: 124, aim: -45,
+          planets: [[455,312,115,740], [675,432,60,350]], gates: [[462,164]],
+          rocks: [[692,143,23,[0,77,.53]]] },
+        { name: 'Downlink', dock: 90, track: 494, aim: 10, variable: true, speed: 4,
+          planets: [[371,192,107,710], [552,445,93,584,[26,28,.05]], [729,183,42,235]],
+          gates: [[322,378], [694,326]], rocks: [[773,367,22,[24,81,.5]], [700,440,13]] },
+        { name: 'Last signal', dock: 114, track: 455, aim: 45, variable: true,
+          planets: [[319,376,98,735], [603,175,79,715,[25,19,.16]], [694,454,76,635]],
+          moon: [0,137,18,40,.17], gates: [[505,411], [608,344], [763,250]],
+          rocks: [[501,249,21], [523,299,9], [574,453,14]] },
       ];
       const speeds = [3.2, 4, 5.1];
       let level = 0, speed = 5.1;
-      function dockY(course, step) {
-        if (!course.track) return course.dock;
-        // The station clock starts at launch, so waiting never changes the intercept.
-        const [end, duration] = course.track;
-        return course.dock + (end - course.dock) * (1 - Math.cos(step * Math.PI / duration)) / 2;
+      const forecast = [1100, 760, 665, 600, 545, 505, 455, 415, 385, 360, 340, 310, 285, 260, 235];
+      const stepTime = 14, period = 480;
+      const tau = Math.PI * 2;
+      function offset(body, movement, phase) {
+        if (!movement) return body;
+        const [rx, ry, start] = movement;
+        const a = tau * (phase / period + start);
+        return [body[0] + rx * Math.cos(a), body[1] + ry * Math.sin(a), body[2], body[3]];
       }
-      const forecast = [1100, 620, 550, 485, 440, 395, 350, 310, 275, 245, 220, 195, 175, 150, 125];
+      function positions(course, phase) {
+        const planets = course.planets.map(body => offset(body, body[4], phase));
+        const rocks = (course.rocks ?? []).map(body => offset(body, body[3], phase));
+        if (course.moon) {
+          const [host, orbit, radius, gravity, start] = course.moon;
+          const [x, y] = planets[host];
+          planets.push(offset([x,y,radius,gravity], [orbit,orbit,start], phase));
+        }
+        const dock = course.track
+          ? course.dock + (course.track - course.dock) * (1 - Math.cos(tau * phase / period)) / 2
+          : course.dock;
+        return { planets, rocks, dock };
+      }
+      // The forecast and collision checks read the same cycle, including time spent aiming.
       levels.forEach((course, i) => {
-        course.dockRadius = i < 7 ? 46 : i < 10 ? 38 : 33;
-        course.relayRadius = i < 7 ? 30 : i < 10 ? 27 : 25;
+        course.dockRadius = i < 7 ? 46 : i < 10 ? 41 : 38;
+        course.relayRadius = i < 7 ? 32 : 29;
+        course.dynamic = !!(course.moon || course.track || course.planets.some(p => p[4]) || course.rocks?.some(r => r[3]));
+        course.frames = Array.from({length: course.dynamic ? period : 1}, (_, phase) => positions(course, phase));
       });
-      const stepTime = 40;
-      const turnAngle = 4 * Math.PI / 180;
-      function launch(angle, speed, course) {
+      function at(course, tick) {
+        return course.frames[tick % course.frames.length];
+      }
+      function launch(angle, speed, phase) {
         const a = angle * Math.PI / 180;
         return { x: 105, y: 371, vx: speed * Math.cos(a), vy: speed * Math.sin(a),
-          step: 0, passed: 0, burns: course.burns, result: '' };
-      }
-      function burn(ship, direction) {
-        if (ship.result || !ship.burns) return false;
-        const { vx, vy } = ship;
-        const a = direction * turnAngle;
-        ship.vx = vx * Math.cos(a) - vy * Math.sin(a);
-        ship.vy = vx * Math.sin(a) + vy * Math.cos(a);
-        ship.burns--;
-        return true;
+          phase, step: 0, passed: 0, result: '' };
       }
       function advance(ship, course) {
-        for (const [cx, cy, , gravity] of course.planets) {
+        for (const [cx, cy, , gravity] of at(course, ship.phase + ship.step).planets) {
           const dx = cx - ship.x, dy = cy - ship.y;
-          const pull = gravity * 2 / Math.hypot(dx, dy) ** 3;
+          const pull = gravity * 2 / (dx * dx + dy * dy) ** 1.5;
           ship.vx += dx * pull;
           ship.vy += dy * pull;
         }
@@ -355,13 +340,14 @@
         ship.x += ship.vx;
         ship.y += ship.vy;
         const { x, y, step } = ship;
+        const { planets, rocks, dock } = at(course, ship.phase + step);
         const gate = course.gates?.[ship.passed];
         if (gate && Math.hypot(x - gate[0], y - gate[1]) <= course.relayRadius) ship.passed++;
-        if (Math.hypot(x - 896, y - dockY(course, step)) <= course.dockRadius)
+        if (Math.hypot(x - 896, y - dock) <= course.dockRadius)
           ship.result = ship.passed === (course.gates?.length ?? 0) ? 'Docked' : 'Missed relay';
-        else if (course.rocks?.some(([cx, cy, r]) => Math.hypot(x - cx, y - cy) < r + 5))
+        else if (rocks.some(([cx, cy, r]) => (x - cx) ** 2 + (y - cy) ** 2 < (r + 5) ** 2))
           ship.result = 'Hit debris';
-        else if (course.planets.some(([cx, cy, r]) => Math.hypot(x - cx, y - cy) < r + 5))
+        else if (planets.some(([cx, cy, r]) => (x - cx) ** 2 + (y - cy) ** 2 < (r + 5) ** 2))
           ship.result = 'Impact';
         else if (x < 0 || x > 1000 || y < 0 || y > 600) ship.result = 'Off course';
         else if (step >= 380) ship.result = 'Lost contact';
@@ -385,11 +371,10 @@
       const angle = el('angle'),
         action = el('action'),
         message = el('message');
-      const tau = Math.PI * 2;
       const mint = '#85ffcb', ice = '#d4fff0', amber = '#ffc365', coral = '#ff8068', dark = '#031615';
       const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
       let scale, portrait, pixel, mode, fuel, seed, ship, preview;
-      let trail, lastTrail, turn = 0, repeatAt = 0, jet = 0, jetUntil = 0;
+      let trail, lastTrail, lastLaunch;
       let elapsed = 0, sceneTime = 0, lastTime, paused = false, dockTime, relayTime;
       const footer = document.querySelector('footer');
       const pause = el('pause');
@@ -496,12 +481,6 @@
           ctx.strokeStyle = mint;
           ctx.lineWidth = stroke;
           ctx.stroke();
-          const phase = (t * .46 + gravity) % tau;
-          if ((phase < Math.PI) === front) {
-            const dx = Math.cos(phase) * orbit, dy = Math.sin(phase) * r * .34;
-            circle(ctx, dx, dy, stroke * 3.2, dark);
-            circle(ctx, dx, dy, stroke * 2.1, mint);
-          }
         }
         ring(false);
         circle(ctx, 0, 0, r, '#06241f');
@@ -528,10 +507,10 @@
         ring(true);
         ctx.restore();
       }
-      function debris([x, y, r], t) {
+      function debris([x, y, r], t, seedX) {
         ctx.save();
         ctx.translate(x, y);
-        ctx.rotate(x + t * (x % 2 ? -.38 : .32));
+        ctx.rotate(seedX + t * (seedX % 2 ? -.38 : .32));
         ctx.beginPath();
         for (const [u,v] of [[-.94,-.44],[-.24,-1],[.66,-.8],[1,.08],[.38,.94],[-.52,.8],[-1,.32]])
           ctx.lineTo(u * r, v * r);
@@ -565,15 +544,67 @@
         bg.fillStyle = shade;
         bg.fillRect(0, 0, w, h);
       }
+      function drawTracks(course, frame, tick) {
+        function trailFor(group, index, color) {
+          for (let j = 1; j <= 10; j++) {
+            const [x,y] = at(course, tick + period - j * 5)[group][index];
+            circle(ctx, x, y, (3.4 - j * .24) * pixel, color);
+          }
+          if (lastLaunch !== null && mode === 'aim') {
+            const [x,y] = at(course, lastLaunch)[group][index];
+            circle(ctx, x, y, 4 * pixel, '#b8ccbf98', 1.4 * pixel);
+          }
+        }
+        function rail(x, y, rx, ry, color) {
+          ctx.beginPath();
+          if (rx && ry) ctx.ellipse(x, y, rx, ry, 0, 0, tau);
+          else {
+            ctx.moveTo(x - rx, y - ry);
+            ctx.lineTo(x + rx, y + ry);
+          }
+          ctx.strokeStyle = color;
+          ctx.lineWidth = 1.2 * pixel;
+          ctx.stroke();
+        }
+        ctx.save();
+        ctx.setLineDash([4 * pixel, 5 * pixel]);
+        course.planets.forEach(([x,y,,,orbit], i) => {
+          if (!orbit) return;
+          rail(x, y, orbit[0], orbit[1], '#85ffcb88');
+          trailFor('planets', i, '#85ffcbb5');
+          const [cx, cy, r] = frame.planets[i];
+          const [nx, ny] = at(course, tick + 8).planets[i];
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.rotate(Math.atan2(ny - cy, nx - cx));
+          ctx.setLineDash([]);
+          for (const dy of [-6, 6]) line(ctx, r + 7, dy, r + 13, 0, mint, 1.6 * pixel);
+          ctx.restore();
+        });
+        if (course.moon) {
+          const [host, radius] = course.moon;
+          const [x,y] = frame.planets[host];
+          rail(x, y, radius, radius, '#85ffcb88');
+          trailFor('planets', course.planets.length, '#85ffcbcc');
+        }
+        course.rocks?.forEach(([x,y,,orbit], i) => {
+          if (!orbit) return;
+          rail(x, y, orbit[0], orbit[1], '#ff8068aa');
+          trailFor('rocks', i, '#ff8068bc');
+        });
+        if (course.track && lastLaunch !== null && mode === 'aim')
+          circle(ctx, 896, at(course,lastLaunch).dock, 4 * pixel, '#b8ccbf98', 1.4 * pixel);
+        ctx.restore();
+      }
       function station(course, frame, t) {
-        const y = dockY(course, frame);
+        const y = frame.dock;
         const factor = course.dockRadius / 46;
         const stroke = Math.max(2, 1.65 * pixel / factor);
         ctx.save();
         ctx.translate(896, y);
         if (course.track) {
-          const [end, duration] = course.track;
-          const sign = Math.sign(dockY(course, frame + 1) - y);
+          const end = course.track;
+          const sign = Math.sign(at(course, ship.phase + ship.step + 1).dock - y);
           ctx.setLineDash([6, 8]);
           line(ctx, 0, course.dock - y, 0, end - y, '#ffbe6390', pixel);
           ctx.setLineDash([]);
@@ -611,10 +642,6 @@
           const flame = 21 + 4 * Math.sin(t * 36);
           line(ctx, -9, -4, -flame, 0, amber, stroke);
           line(ctx, -9, 4, -flame, 0, amber, stroke);
-          if (elapsed < jetUntil) {
-            line(ctx, -6, -jet * 7, -9, -jet * 19, amber, stroke);
-            line(ctx, 0, -jet * 6, -2, -jet * 15, amber, stroke);
-          }
         }
         ctx.beginPath();
         ctx.moveTo(19, 0);
@@ -700,11 +727,18 @@
       function scan(progress) {
         const [cx, cy] = primary();
         const heading = progress * tau - Math.PI;
-        sweep(heading, Math.min(1, progress * 12, (1 - progress) * 9));
         const course = levels[level];
-        const contacts = [[896, course.dock, course.dockRadius], ...(course.gates || [])];
+        sweep(heading, course.dynamic ? .6 : Math.min(1, progress * 12, (1 - progress) * 9));
+        if (course.dynamic && lastLaunch !== null) {
+          ctx.save();
+          ctx.translate(cx,cy);
+          ctx.rotate(lastLaunch / period * tau - Math.PI);
+          line(ctx, 282, 0, 311, 0, '#9ccabc', 2 * pixel);
+          ctx.restore();
+        }
+        const contacts = [[896, at(course, ship.phase).dock, course.dockRadius], ...(course.gates || [])];
         for (const [x, y, radius = course.relayRadius] of contacts) {
-          const delta = heading - Math.atan2(y - cy, x - cx);
+          const delta = (heading - Math.atan2(y - cy, x - cx) + tau) % tau;
           ping(x, y, radius, delta / 1.5, amber);
         }
       }
@@ -750,21 +784,25 @@
         ctx.drawImage(sky, 0, 0);
         ctx.save();
         world(ctx);
-        if (moving && mode === 'aim' && t < 3.4) scan(t / 3.4);
+        if (moving && mode === 'aim' && (course.dynamic || t < 3.4))
+          scan(course.dynamic ? ship.phase / period : t / 3.4);
         if (moving && mode === 'flight') {
           const [cx, cy] = primary();
           sweep(Math.atan2(y - cy, x - cx), .57);
         }
-        for (const body of course.planets) planet(body, t);
-        for (const rock of course.rocks ?? []) debris(rock, t);
-        station(course, ship.step + fraction, t);
+        const tick = ship.phase + ship.step;
+        const frame = fraction ? positions(course, tick + fraction) : at(course, tick);
+        if (course.dynamic) drawTracks(course, frame, tick);
+        for (const body of frame.planets) planet(body, t);
+        frame.rocks.forEach((rock, i) => debris(rock, t, course.rocks[i][0]));
+        station(course, frame, t);
         if (mode === 'aim') bearing(x, y);
         route();
         (course.gates ?? []).forEach((gate, i) => {
           relay(gate, i, t);
           if (i === ship.passed - 1) ping(...gate, course.relayRadius, (sceneTime - relayTime) / 550, mint);
         });
-        if (mode === 'dock') ping(896, dockY(course, ship.step), course.dockRadius, (sceneTime - dockTime) / 650, amber);
+        if (mode === 'dock') ping(896, frame.dock, course.dockRadius, (sceneTime - dockTime) / 650, amber);
         probe(x, y, Math.atan2(ship.vy, ship.vx), t);
         ctx.restore();
       }
@@ -834,23 +872,23 @@
         el('degrees').value = angle.value + '°';
         action.textContent = 'Launch';
         const course = levels[level];
-        ship = launch(+angle.value, speed, course);
+        ship = launch(+angle.value, speed, Math.floor(sceneTime / stepTime) % period);
         forecastPath();
         message.dataset.state = '';
         if (!level) message.textContent = 'Drag to aim for the amber ring.';
-        else if (level === 1) message.textContent = 'Cross ring 1, then steer toward the station.';
-        else if (level === 2) message.textContent = 'The dots show less of each flight.';
-        else if (course.track) message.textContent = 'The station moves at launch.';
+        else if (level < 3) message.textContent = 'Cross ring 1 before docking.';
+        else if (course.track) message.textContent = 'Lead the moving station.';
         else if (level === 6) message.textContent = 'Tap the speed to change your arc.';
-        else if (level === 4) message.textContent = 'Cross both rings. Avoid red debris.';
-        else message.textContent = 'Cross the rings in order, then dock.';
+        else if (course.moon) message.textContent = 'Watch the moon’s orbit.';
+        else if (level === 5) message.textContent = 'Watch how the moving planet bends your path.';
+        else message.textContent = 'Wait for a gap in the debris.';
         draw();
       }
       function reset() {
-        stopTurn();
         setPaused(false);
         fuel = 3;
         lastTrail = [];
+        lastLaunch = null;
         sceneTime = 0;
         updateFuel();
         refreshFlights();
@@ -861,53 +899,16 @@
         drawSky();
         aim();
       }
-      function updateHelm() {
-        el('burns').firstElementChild.textContent = ship.burns + (ship.burns === 1 ? ' burn' : ' burns');
-        el('reserve').firstElementChild.style.width = 100 * ship.burns / levels[level].burns + '%';
-        el('left').disabled = el('right').disabled = !ship.burns || paused;
-        if (paused) message.textContent = 'Paused';
-        else if (!ship.burns) message.textContent = 'Out of burns. Coasting.';
-        else if (level < 3) message.textContent = 'Tap to turn. Hold to keep turning.';
-        else {
-          const count = levels[level].gates.length;
-          message.textContent = ship.passed < count ? 'Fly through ring ' + (ship.passed + 1) + '.' : 'Dock at the station.';
-        }
-      }
-      function stopTurn() {
-        turn = 0;
-        el('left').classList.remove('firing');
-        el('right').classList.remove('firing');
-      }
-      function fire() {
-        if (!burn(ship, turn)) return;
-        jet = turn;
-        jetUntil = elapsed + 150;
-        tone(155, 90, .1);
-        updateHelm();
-        if (!ship.burns) stopTurn();
-      }
-      function steer(direction) {
-        if (mode !== 'flight' || paused || !ship.burns) return;
-        stopTurn();
-        turn = direction;
-        el(turn < 0 ? 'left' : 'right').classList.add('firing');
-        fire();
-        repeatAt = ship.step + 5;
-        forecastPath();
-        draw();
-      }
       function setPaused(value) {
-        stopTurn();
         paused = value;
         lastTime = performance.now();
         pause.setAttribute('aria-pressed', value);
         pause.title = value ? 'Resume (P)' : 'Pause (P)';
         pause.setAttribute('aria-label', value ? 'Resume' : 'Pause');
         pause.querySelector('path').setAttribute('d', value ? 'M7 5l11 7-11 7Z' : 'M8 5v14m8-14v14');
-        if (mode === 'flight') updateHelm();
+        if (mode === 'flight') message.textContent = value ? 'Paused' : '';
       }
       function land() {
-        stopTurn();
         footer.classList.remove('flying');
         action.disabled = false;
         if (ship.result === 'Docked') {
@@ -932,25 +933,19 @@
           } else aim();
           tone(210, 65, .48);
           message.dataset.state = 'miss';
-          message.textContent = reason + (fuel ? '. Adjust your course.' : '. Out of launches.');
+          message.textContent = reason + (fuel ? '.' : '. Out of launches.');
         }
       }
       function fly(dt) {
         elapsed += dt;
         const before = ship.step;
-        // Hold repeats are tied to the physics clock, independent of display refresh.
         while (ship.step < Math.floor(elapsed / stepTime)) {
-          if (turn && ship.step >= repeatAt) {
-            fire();
-            repeatAt += 3;
-          }
           const passed = ship.passed;
           advance(ship, levels[level]);
           trail.push([ship.x, ship.y]);
           if (ship.passed !== passed) {
             relayTime = sceneTime;
             tone(550 + ship.passed * 110, 770 + ship.passed * 110, .26);
-            updateHelm();
           }
           if (ship.result) {
             land();
@@ -963,9 +958,14 @@
         requestAnimationFrame(animate);
         if (paused || document.hidden) return;
         const dt = Math.max(0, Math.min(100, now - lastTime));
-        if (mode !== 'flight' && (reduceMotion.matches || dt < 1000 / 30)) return;
+        const live = mode === 'aim' && levels[level].dynamic;
+        if (mode !== 'flight' && !live && (reduceMotion.matches || dt < 1000 / 30)) return;
         lastTime = now;
         sceneTime += dt;
+        if (live) {
+          ship.phase = Math.floor(sceneTime / stepTime) % period;
+          forecastPath();
+        }
         if (mode === 'flight') fly(dt);
         draw();
       }
@@ -985,13 +985,14 @@
         setPaused(false);
         fuel--;
         updateFuel();
-        elapsed = jetUntil = 0;
+        elapsed = 0;
+        lastLaunch = ship.phase;
         trail = [[ship.x, ship.y]];
         mode = 'flight';
         footer.classList.add('flying');
         action.disabled = angle.disabled = throttle.disabled = plus.disabled = minus.disabled = true;
         message.dataset.state = '';
-        updateHelm();
+        message.textContent = '';
         tone(135, 480, .42);
         draw();
       };
@@ -1029,28 +1030,6 @@
       };
       angle.oninput = aim;
       pause.onclick = () => setPaused(!paused);
-      for (const [button, direction] of [[el('left'), -1], [el('right'), 1]]) {
-        button.onpointerdown = e => {
-          if (e.button !== 0) return;
-          button.setPointerCapture(e.pointerId);
-          steer(direction);
-        };
-        button.onlostpointercapture = () => {
-          if (turn === direction) stopTurn();
-          button.blur();
-        };
-        button.onclick = e => {
-          if (e.detail === 0) {
-            steer(direction);
-            stopTurn();
-          }
-        };
-        button.oncontextmenu = e => e.preventDefault();
-      }
-      const steeringKeys = { ArrowLeft: -1, ArrowUp: -1, KeyA: -1, ArrowRight: 1, ArrowDown: 1, KeyD: 1 };
-      window.addEventListener('keyup', e => {
-        if (steeringKeys[e.code] === turn) stopTurn();
-      });
       window.addEventListener('blur', () => {
         if (mode === 'flight') setPaused(true);
       });
@@ -1061,11 +1040,6 @@
       window.addEventListener('keydown', (e) => {
         if (e.ctrlKey || e.altKey || e.metaKey || (e.repeat && e.key === ' ')) return;
         if (e.target === picker) return;
-        if (mode === 'flight' && steeringKeys[e.code]) {
-          e.preventDefault();
-          if (!e.repeat) steer(steeringKeys[e.code]);
-          return;
-        }
         if (e.code === 'KeyP' && !e.repeat) setPaused(!paused);
         if (e.key.toLowerCase() === 'm' && !sound.hidden && !e.repeat) sound.click();
         if (e.key.toLowerCase() === 's' && !throttle.hidden) throttle.click();

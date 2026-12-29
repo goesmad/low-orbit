@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LowOrbit | Five radar studies</title>
+<style>
+  body { margin:0; background:#020909; color:#dcfff2; font:16px monospace }
+  main { max-width:900px; margin:auto }
+  canvas { display:block; width:100%; height:auto }
+  button { cursor:pointer; padding:12px; color:inherit; background:#143634; font:inherit; border:0 }
+  button:hover,button:focus-visible { background:#275754 }
+</style>
+<main>
+  <button>Pause motion</button>
+  <canvas width="900" height="1280" aria-label="Five animated radar views of a rocket, orbiting moon, moving debris and station"></canvas>
+</main>
+<script>
+const canvas = document.querySelector('canvas'), c = canvas.getContext('2d');
+const tau = Math.PI*2;
+const studies = [
+  ['Echo', '#041c13', '#82ff92', '#fff592'],
+  ['Sunset', '#21120d', '#ffb452', '#ffe8b1'],
+  ['Plotter', '#102f69', '#bbeaff', '#ffdd6e'],
+  ['Polar', '#e3e7df', '#143544', '#d03b29'],
+  ['Lidar', '#0b0c1a', '#60e6ff', '#ff628c']
+];
+function paint(color,w) {
+  if(w){c.strokeStyle=color;c.lineWidth=w;c.stroke()}
+  else {c.fillStyle=color;c.fill()}
+}
+function dot(x,y,r,color,w=0){
+  c.beginPath();c.arc(x,y,r,0,tau);paint(color,w);
+}
+function line(x,y,X,Y,color,w=1){
+  c.beginPath();c.moveTo(x,y);c.lineTo(X,Y);paint(color,w);
+}
+function ellipse(rx,ry,a,color,w=1){
+  c.beginPath();c.ellipse(0,0,rx,ry,a,0,tau);paint(color,w);
+}
+function label(text,x,y,color,size=12){
+  c.fillStyle=color;c.font='bold '+size+'px Consolas, monospace';c.fillText(text,x,y)
+}
+function scene([name,bg,ink,hit],n,t){
+  c.save();
+  c.translate(0,n*256);
+  c.beginPath();c.rect(0,0,900,252);c.clip();paint(bg);
+  let seed=217;
+  function noise(){seed=seed*16807%2147483647;return seed/2147483647}
+  const faint=ink+'30', dim=ink+'70', phase=t*.69-.66;
+  const mx=431+151*Math.cos(phase), my=148+103*Math.sin(phase);
+  const ax=656, ay=125+55*Math.cos(t*1.6);
+  if(n===0 || n===3) {
+    c.save();c.translate(431,148);
+    for(let i=98;i<510;i+=53)dot(0,0,i,faint,1);
+    for(let j=0;j<120;j++){
+      if(j%10===0) line(0,0,510,0,faint);
+      line(194,0,j%5?199:207,0,dim); c.rotate(tau/120);
+    }
+    c.rotate(t*.85-2.8);
+    const g=c.createConicGradient(0,0,0);
+    g.addColorStop(0,ink+'00');g.addColorStop(.85,ink+'00');g.addColorStop(1,ink+'52');
+    c.beginPath();c.moveTo(0,0);c.arc(0,0,550,-.95,0);paint(g);
+    line(0,0,550,0,ink,1.3);
+    c.restore()
+  }
+  if(n===1 || n===2){
+    for(let x=0;x<901;x+=25){
+      if(n===2)line(x,0,x,252,x%100?ink+'14':faint);
+      for(let y=0;y<252;y+=25){
+        if(n===2&&!x)line(0,y,900,y,y%100?ink+'14':faint);
+        if(n===1)dot(x,y,1,faint);
+        if(!(x%100||y%100)){line(x-4,y,x+4,y,dim);line(x,y-4,x,y+4,dim)}
+      }
+    }
+    if(n===1) {
+      const cursor=(t*177+20)%940;
+      const grad=c.createLinearGradient(cursor-90,0,cursor,0);
+      grad.addColorStop(0,ink+'00');grad.addColorStop(1,ink+'24');
+      c.fillStyle=grad;c.fillRect(cursor-90,0,90,252);line(cursor,0,cursor,252,dim);
+      for(let x=50;x<900;x+=10)line(x,235,x,x%50?239:246,dim);
+    }
+  }
+  if(n===4){
+    for(let i=0;i<15;i++){
+      c.save();c.translate(431,148);ellipse(103+i*30,54+i*12,-.22,i%3?ink+'15':faint);c.restore();
+    }
+    for(let i=0;i<1200;i++)dot(noise()*900,noise()*252,noise(),faint);
+  }
+  c.save();c.translate(431,148);
+  c.setLineDash(n===3?[2,3]:[5,7]);ellipse(151,103,0,dim);c.setLineDash([]);
+  if(n===0){
+    c.shadowColor=ink;c.shadowBlur=8;dot(0,0,69,bg);dot(0,0,69,ink,2);
+    c.rotate(-.27);ellipse(116,17,0,ink,1.8);
+    for(let j=0;j<4;j++){c.beginPath();c.arc(0,0,60-j*7,.35+j*.06,1.92-j*.21);paint(ink,1.5)}
+  }else if(n===1){
+    dot(0,0,74,bg);
+    for(let y=-72;y<=72;y+=5){
+      const r=Math.sqrt(74**2-y*y);
+      line(-r,y,r,y,ink,y<0?4:y<36?3:1.6)
+    }
+    for(const rad of [106,113,127])ellipse(rad,rad*.16,-.21,bg,5);
+    for(const rad of [106,113,127])ellipse(rad,rad*.16,-.21,hit,1.5);
+  }else if(n===2){
+    c.rotate(-.38);dot(0,0,70,bg);dot(0,0,70,ink,2);
+    c.save();c.clip();
+    for(let i=-65;i<=65;i+=13)line(-70,i,70,i,dim);
+    for(let i=1;i<6;i++)ellipse(70*Math.sin(i*Math.PI/12),70,0,ink);
+    c.restore();line(0,-95,0,95,ink);ellipse(112,19,0,hit,1.3)
+  }else if(n===3){
+    dot(0,0,71,ink);c.save();c.clip();dot(-28,-17,77,bg);
+    for(let x=-100;x<100;x+=5)line(x,-75,x-85,75,dim);c.restore();
+    dot(0,0,71,ink,2);dot(0,0,78,ink,1);
+    for(let j=0;j<72;j++){line(81,0,j%6?84:90,0,ink);c.rotate(tau/72)}
+  }else{
+    dot(0,0,69,bg);c.rotate(.32);
+    for(let i=-10;i<=10;i++)for(let j=0;j<36;j++){
+      const a=j*tau/36+t*.35, r=70*Math.cos(i*.145);
+      if(Math.cos(a)>0)dot(Math.sin(a)*r,70*Math.sin(i*.145),1.6,ink)
+    }
+    dot(0,0,71,ink,1.6);ellipse(110,24,-.55,hit,2)
+  }
+  c.restore();
+  for(let i=0;i<8;i++){
+    const a=phase-i*.075;
+    dot(431+151*Math.cos(a),148+103*Math.sin(a),3-i*.3,dim)
+  }
+  dot(mx,my,15,bg);dot(mx,my,15,ink,2);dot(mx-4,my-4,4,ink,1.4);
+  if(n===2||n===4){
+    const side=mx<431?-1:1, tag=Math.max(24,my-34);
+    line(mx+side*13,my-7,mx+side*41,tag,ink);line(mx+side*41,tag,mx+side*93,tag,ink);
+    label('M / 01',mx+(side<0?-91:44),tag-4,ink);
+  }
+  c.save();c.translate(ax,ay);c.rotate(t*.7);
+  c.beginPath();for(let j=0;j<7;j++)c.lineTo(13*Math.cos(j*tau/7),12*Math.sin(j*tau/7));
+  c.closePath();paint(bg);paint(hit,2);line(-5,5,4,-5,hit,2);c.restore();
+  const path=u=>[102+u*692,173-u*82-106*Math.sin(u*Math.PI)];
+  if(n===0){c.shadowColor=ink;c.shadowBlur=6}
+  for(let j=3;j<=35;j++){
+    const u=j/62, [x,y]=path(u);
+    if(n===1||n===3)line(x,y,...path(u+.011),n===3?hit:ink,n===3?2.3:3);
+    else if(n===4){c.fillStyle=hit;c.fillRect(x-2,y-2,5,5)}
+    else dot(x,y,n===0?2.8:2.4,n===2?hit:ink);
+  }
+  c.save();c.translate(102,173);c.rotate(-.54);
+  c.beginPath();c.moveTo(18,0);c.lineTo(-13,-10);c.lineTo(-8,0);c.lineTo(-13,10);c.closePath();
+  paint(n===0||n===3?ink:bg);paint(ink,2);line(-14,0,-24,0,hit,3);c.restore();
+  c.save();c.translate(794,91);
+  if(n===4||n===2) {
+    for(let i=0;i<4;i++){c.rotate(tau/4);line(30,16,30,30,hit,2);line(30,30,16,30,hit,2)}
+  }else dot(0,0,32,hit,2);
+  if(n===0)dot(0,0,33+12*(t%1),dim,1);
+  c.rotate(t*.24);line(-19,0,19,0,ink,2);
+  for(const x of [-21,11]){c.strokeStyle=ink;c.lineWidth=2;c.strokeRect(x,-10,10,20)}
+  dot(0,0,5,hit);c.restore();
+  c.shadowBlur=0;
+  if(n<2)for(let y=0;y<252;y+=3)line(0,y,900,y,'#00000035');
+  if(n===3){for(let j=0;j<6;j++)label(String(j*10),844,28+j*40,ink)}
+  label('0'+(n+1)+'  '+name,22,32,ink,19);
+  c.restore()
+}
+const button=document.querySelector('button');
+let frozen=matchMedia('(prefers-reduced-motion: reduce)').matches,time=.5,then=performance.now();
+function render(){studies.forEach((s,i)=>scene(s,i,time))}
+function loop(now){
+  if(!frozen && now-then>=33){time+=Math.min(.1,(now-then)/1000);then=now;render()}
+  requestAnimationFrame(loop)
+}
+function update(){button.textContent=frozen?'Play motion':'Pause motion'}
+button.onclick=()=>{frozen=!frozen;update()};
+update();render();requestAnimationFrame(loop)
+</script></html>
