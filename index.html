@@ -1,0 +1,544 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Low Orbit</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --signal: #adf5cc;
+      }
+      body {
+        margin: 0;
+        background: #091522;
+        color: #fff0cc;
+        font:
+          500 clamp(14px, 1.3vw, 19px) system-ui,
+          sans-serif;
+      }
+      main,
+      canvas {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+      }
+      canvas {
+        touch-action: none;
+        cursor: crosshair;
+      }
+      header,
+      footer {
+        position: absolute;
+        left: 3vw;
+        right: 3vw;
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        pointer-events: none;
+      }
+      header {
+        top: max(8px, env(safe-area-inset-top));
+      }
+      #fuel {
+        display: flex;
+        gap: 4px;
+      }
+      #fuel i {
+        height: 13px;
+        width: 7px;
+        background: var(--signal);
+        transform: skew(-12deg);
+      }
+      #fuel .spent {
+        background: #374451;
+      }
+      button,
+      input {
+        pointer-events: auto;
+        font: inherit;
+        cursor: pointer;
+        background: none;
+        color: inherit;
+        border: 0;
+        min-height: 44px;
+      }
+      button:enabled:hover {
+        color: white;
+      }
+      button:enabled:active {
+        opacity: 0.65;
+      }
+      button:focus-visible,
+      input:focus-visible {
+        outline: 2px solid currentColor;
+      }
+      #reset {
+        margin-left: auto;
+        font: 30px Arial;
+        width: 44px;
+      }
+      footer {
+        bottom: max(12px, env(safe-area-inset-bottom));
+        justify-content: center;
+        flex-wrap: wrap;
+        gap: 4px 14px;
+      }
+      #action {
+        background: var(--signal);
+        color: #091522;
+        font-weight: 650;
+        padding: 0 20px;
+        border-radius: 3px;
+      }
+      #action:enabled:hover {
+        background: #fff;
+        color: #091522;
+      }
+      :disabled {
+        opacity: 0.6;
+        cursor: default;
+      }
+      #message {
+        font-size: 0.92em;
+        text-align: center;
+        margin: 0;
+        width: 100%;
+        text-shadow: 0 1px 5px #091522;
+      }
+      #degrees {
+        font-variant-numeric: tabular-nums;
+        width: 4ch;
+        text-align: right;
+      }
+      input {
+        width: clamp(110px, 22vw, 280px);
+        margin: 0;
+        accent-color: var(--signal);
+      }
+      @media (max-height: 500px) {
+        footer {
+          bottom: 2px;
+        }
+        header {
+          top: 0;
+        }
+        #message {
+          width: auto;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <canvas aria-label="Drag to bend the dotted path toward the green ring."></canvas>
+      <header>
+        <span id="count"></span>
+        <div id="fuel" role="img"><i></i><i></i><i></i></div>
+        <button id="reset" title="Restart flight (R)" aria-label="Restart flight">↻</button>
+      </header>
+      <footer>
+        <p id="message" aria-live="polite"></p>
+        <output id="degrees" for="angle"></output>
+        <input type="range" min="-60" max="60" step="1" id="angle" aria-label="Launch angle" />
+        <button id="action">Launch</button>
+      </footer>
+    </main>
+    <script>
+      'use strict';
+      const levels = [
+        [
+          [500, 332, 135, 820],
+          [700, 477, 37, 85],
+        ],
+        [
+          [412, 252, 95, 590],
+          [659, 405, 115, 660],
+        ],
+        [
+          [345, 428, 73, 340],
+          [577, 300, 116, 860],
+          [756, 152, 44, 130],
+        ],
+      ];
+      const docks = [172, 515, 152];
+      let level = 0;
+      function flight(angle) {
+        let a = (angle * Math.PI) / 180,
+          x = 105,
+          y = 371,
+          vx = 5.1 * Math.cos(a),
+          vy = 5.1 * Math.sin(a),
+          path = [];
+        for (let i = 0; i < 380; i++) {
+          path.push([x, y]);
+          if (Math.hypot(x - 896, y - docks[level]) <= 46) return { path, result: 'Docked' };
+          for (let [cx, cy, r, g] of levels[level]) {
+            let d = Math.hypot(cx - x, cy - y);
+            if (d < r + 5) return { path, result: 'Impact' };
+            vx += ((cx - x) * g * 2) / d ** 3;
+            vy += ((cy - y) * g * 2) / d ** 3;
+          }
+          if (x < 0 || x > 1000 || y < 0 || y > 600) return { path, result: 'Off course' };
+          x += vx;
+          y += vy;
+        }
+        return { path, result: 'Lost contact' };
+      }
+      const el = (id) => document.getElementById(id);
+      const canvas = document.querySelector('canvas'),
+        ctx = canvas.getContext('2d');
+      const sky = document.createElement('canvas'),
+        bg = sky.getContext('2d');
+      const angle = el('angle'),
+        action = el('action'),
+        message = el('message');
+      const tau = Math.PI * 2,
+        cream = '#fff0cc',
+        green = '#a5ffce',
+        dark = '#091522';
+      let scale, portrait, preview, mode, fuel, start, seed;
+      function random() {
+        seed = (seed * 16807) % 2147483647;
+        return seed / 2147483647;
+      }
+      function circle(c, x, y, r, color, width = 0) {
+        c.beginPath();
+        c.arc(x, y, r, 0, tau);
+        if (width) {
+          c.strokeStyle = color;
+          c.lineWidth = width;
+          c.stroke();
+        } else {
+          c.fillStyle = color;
+          c.fill();
+        }
+      }
+      function line(c, x, y, X, Y, color, w = 1) {
+        c.beginPath();
+        c.moveTo(x, y);
+        c.lineTo(X, Y);
+        c.lineWidth = w;
+        c.strokeStyle = color;
+        c.stroke();
+      }
+      function world(c) {
+        c.translate(canvas.width / 2, canvas.height / 2);
+        c.scale(scale, scale);
+        if (portrait) c.rotate(-Math.PI / 2);
+        c.translate(-500, -300);
+      }
+      function planet(x, y, r, blue) {
+        bg.save();
+        bg.translate(x, y);
+        bg.rotate(blue ? 0.35 : -0.31);
+        const glow = bg.createRadialGradient(0, 0, r, 0, 0, r * 1.35);
+        glow.addColorStop(0, blue ? '#8edbd937' : '#ffb05443');
+        glow.addColorStop(1, '#ffb05400');
+        circle(bg, 0, 0, r * 1.35, glow);
+        for (let distance of [1.18, 1.6, 2.38]) circle(bg, 0, 0, r * distance, '#ede5be32', 0.85);
+        const rings = r > 105;
+        function ring(front) {
+          for (let i = 0; i < 100; i++) {
+            let size = r * (1.34 + i * 0.0068);
+            if ((i > 54 && i < 61) || (i > 80 && i < 83)) continue;
+            bg.beginPath();
+            bg.ellipse(0, 0, size, size * 0.202, 0, front ? 0 : Math.PI, front ? Math.PI : tau);
+            bg.strokeStyle =
+              i % 9 === 1 ? '#ffe9b998' : i < 26 ? '#fad19c31' : i > 84 ? '#ffcd8b56' : '#ffdbab92';
+            bg.lineWidth = i % 7 === 0 ? 1.5 : 0.66;
+            bg.stroke();
+          }
+        }
+        if (rings) ring(false);
+        const cols = blue
+          ? ['#adcaca', '#72b5c3', '#528694', '#c6dfdb', '#466886']
+          : ['#ffc26b', '#ed8047', '#ce4a2d', '#ffdc95', '#993438'];
+        circle(bg, 0, 0, r, cols[0]);
+        bg.save();
+        bg.clip();
+        for (let j = -r - 16; j < r + 18; ) {
+          const h = random() ** 3 * r * 0.14 + 0.25;
+          bg.beginPath();
+          for (let i = -r; i <= r + 2; i += 2) {
+            let u = i / r;
+            bg.lineTo(
+              i,
+              j +
+                (1 - u * u) * r * 0.11 +
+                Math.sin(i * 0.07 + j * 0.11) * r * 0.014 +
+                Math.sin(i * 0.25 + j * 0.031) * 0.55,
+            );
+          }
+          bg.lineWidth = h * 2.1;
+          bg.strokeStyle = cols[Math.floor(random() * cols.length)];
+          bg.stroke();
+          j += h;
+        }
+        const shadow = bg.createRadialGradient(
+          -r * 0.64,
+          -r * 0.63,
+          r * 0.29,
+          -r * 0.64,
+          -r * 0.63,
+          r * 1.55,
+        );
+        for (let [p, color] of [
+          [0, '#ffeaad4a'],
+          [0.47, '#40162022'],
+          [0.51, '#17192ace'],
+          [0.8, '#0a1422ef'],
+          [1, '#101426fa'],
+        ])
+          shadow.addColorStop(p, color);
+        circle(bg, 0, 0, r, shadow);
+        bg.restore();
+        circle(bg, 0, 0, r, blue ? '#c9ffff83' : '#ffcb8c98', 1);
+        if (rings) ring(true);
+        bg.restore();
+      }
+      function drawSky() {
+        seed = 4589 + level;
+        sky.width = canvas.width;
+        sky.height = canvas.height;
+        const w = sky.width,
+          h = sky.height;
+        bg.fillStyle = dark;
+        bg.fillRect(0, 0, w, h);
+        for (let i = 0; i < (w * h) / 1150; i++) {
+          let x = random() * w,
+            y = random() * h,
+            s = random() ** 6 * 2 + 0.45;
+          bg.globalAlpha = random() * 0.7 + 0.26;
+          circle(bg, x, y, s, cream);
+          if (i % 102 === 0) {
+            line(bg, x - 7, y, x + 7, y, cream);
+            line(bg, x, y - 9, x, y + 9, cream);
+          }
+        }
+        bg.globalAlpha = 1;
+        bg.save();
+        world(bg);
+        for (let [x, y, r] of levels[level]) planet(x, y, r, r < 100);
+        bg.restore();
+        const img = bg.getImageData(0, 0, w, h),
+          pixels = img.data;
+        for (let i = 0; i < pixels.length; i += 4) {
+          let grain = (random() - 0.5) * (pixels[i] > 0.15 * 255 ? 46 : 10);
+          pixels[i] += grain;
+          pixels[i + 1] += grain;
+          pixels[i + 2] += grain;
+        }
+        bg.putImageData(img, 0, 0);
+      }
+      function station() {
+        ctx.save();
+        ctx.translate(896, docks[level]);
+        if (portrait) ctx.rotate(Math.PI / 2);
+        circle(ctx, 0, 0, 46, '#8efec71c');
+        circle(ctx, 0, 0, 46, green, 2);
+        for (let i = 0; i < 4; i++) {
+          ctx.rotate(Math.PI / 2);
+          line(ctx, 0, 40, 0, 53, green, 2);
+        }
+        ctx.rotate(0.4);
+        line(ctx, -32, 0, 32, 0, cream, 4);
+        for (let x of [-30, 13]) {
+          ctx.fillStyle = '#45747e';
+          ctx.fillRect(x, -15, 17, 30);
+          ctx.strokeStyle = cream;
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(x, -15, 17, 30);
+          for (let j = -10; j <= 10; j += 5) line(ctx, x, j, x + 17, j, cream, 0.7);
+          line(ctx, x + 8.5, -15, x + 8.5, 15, cream);
+        }
+        ctx.fillStyle = cream;
+        ctx.fillRect(-6, -17, 12, 34);
+        circle(ctx, 0, 0, 9, cream);
+        circle(ctx, 0, 0, 5, dark);
+        ctx.restore();
+      }
+      function probe(x, y, a, flying) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(a);
+        ctx.scale(1.3, 1.3);
+        if (flying) line(ctx, -9, 0, -28, 0, '#ffad52', 4);
+        ctx.fillStyle = '#ff8842';
+        ctx.fillRect(-12, -9, 6, 18);
+        ctx.beginPath();
+        ctx.moveTo(-9, -7);
+        ctx.lineTo(5, -7);
+        ctx.lineTo(15, 0);
+        ctx.lineTo(5, 7);
+        ctx.lineTo(-9, 7);
+        ctx.closePath();
+        ctx.fillStyle = cream;
+        ctx.fill();
+        circle(ctx, 2, 0, 4, dark);
+        ctx.restore();
+      }
+      function draw(t = performance.now()) {
+        ctx.drawImage(sky, 0, 0);
+        ctx.save();
+        world(ctx);
+        const { path, result } = preview;
+        const index =
+          mode === 'flight'
+            ? Math.min(path.length - 1, Math.floor((t - start) / 11))
+            : mode === 'aim'
+              ? 0
+              : path.length - 1;
+        const [x, y] = path[index],
+          next = path[index + 1] || path[index - 1];
+        station();
+        if (mode === 'aim') {
+          circle(ctx, x, y, 32, '#fff0ccaa', 1);
+          for (let i = 8; i < path.length; i += 3)
+            circle(ctx, ...path[i], portrait ? 3 : 2.4, result === 'Docked' ? green : cream);
+          if (result === 'Impact') {
+            const [ex, ey] = path.at(-1);
+            line(ctx, ex - 7, ey - 7, ex + 7, ey + 7, cream, 3);
+            line(ctx, ex + 7, ey - 7, ex - 7, ey + 7, cream, 3);
+          }
+        } else {
+          ctx.beginPath();
+          for (let i = 0; i <= index; i++) ctx.lineTo(...path[i]);
+          ctx.strokeStyle = green;
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        }
+        if (next)
+          probe(
+            x,
+            y,
+            Math.atan2(next[1] - y, next[0] - x) + (index === path.length - 1 ? Math.PI : 0),
+            mode === 'flight',
+          );
+        ctx.restore();
+      }
+      function updateFuel() {
+        for (let [i, bar] of Array.from(el('fuel').children).entries())
+          bar.className = i < fuel ? '' : 'spent';
+        el('fuel').setAttribute('aria-label', fuel + ' launches left');
+      }
+      function aim() {
+        mode = 'aim';
+        action.disabled = angle.disabled = false;
+        preview = flight(+angle.value);
+        el('degrees').value = angle.value + '°';
+        action.textContent = 'Launch';
+        message.textContent =
+          preview.result === 'Docked' ? 'On target.' : 'Drag to aim for the green ring.';
+        draw();
+      }
+      function reset() {
+        cancelAnimationFrame(animation);
+        fuel = 3;
+        updateFuel();
+        el('count').textContent = 'Flight ' + (level + 1) + ' / 3';
+        angle.value = [-39, 25, -40][level];
+        drawSky();
+        aim();
+      }
+      let animation;
+      function animate(t) {
+        if (mode !== 'flight') return;
+        draw(Math.max(start, t));
+        if (t - start < (preview.path.length - 1) * 11) {
+          animation = requestAnimationFrame(animate);
+          return;
+        }
+        action.disabled = false;
+        if (preview.result === 'Docked') {
+          mode = 'dock';
+          message.textContent =
+            level === 2 ? 'Docked at all three stations.' : 'Docked. Fuel tanks refilled.';
+          action.textContent = level === 2 ? 'Play again' : 'Next flight';
+        } else if (!fuel) {
+          mode = 'empty';
+          message.textContent = preview.result + '. Out of fuel.';
+          action.textContent = 'Retry';
+        } else {
+          aim();
+          message.textContent = preview.result + '. Adjust your angle.';
+        }
+        draw();
+      }
+      action.onclick = () => {
+        if (mode === 'dock') {
+          level = (level + 1) % 3;
+          reset();
+          return;
+        }
+        if (mode === 'empty') {
+          reset();
+          return;
+        }
+        if (mode !== 'aim') return;
+        fuel--;
+        updateFuel();
+        mode = 'flight';
+        action.disabled = angle.disabled = true;
+        action.textContent = 'Flying';
+        message.textContent = '';
+        start = performance.now();
+        animation = requestAnimationFrame(animate);
+      };
+      el('reset').onclick = reset;
+      angle.oninput = aim;
+      window.addEventListener('keydown', (e) => {
+        if (e.ctrlKey || e.altKey || e.metaKey || (e.repeat && e.key === ' ')) return;
+        if (e.key.toLowerCase() === 'r') {
+          reset();
+          return;
+        }
+        if (e.key === ' ' && e.target.tagName !== 'BUTTON') {
+          e.preventDefault();
+          action.click();
+        }
+        if (mode === 'aim' && e.key.startsWith('Arrow')) {
+          e.preventDefault();
+          angle.value = Number(angle.value) + (['ArrowUp', 'ArrowLeft'].includes(e.key) ? -1 : 1);
+          aim();
+        }
+      });
+      function steer(e) {
+        if (mode !== 'aim') return;
+        const b = canvas.getBoundingClientRect();
+        const dx = (((e.clientX - b.left) / b.width - 0.5) * canvas.width) / scale;
+        const dy = (((e.clientY - b.top) / b.height - 0.5) * canvas.height) / scale;
+        const x = 395 + (portrait ? -dy : dx),
+          y = -71 + (portrait ? dx : dy);
+        if (Math.hypot(x, y) < 10) return;
+        angle.value = Math.round((Math.atan2(y, Math.max(x, 1)) * 180) / Math.PI);
+        aim();
+      }
+      canvas.onpointerdown = (e) => {
+        canvas.setPointerCapture(e.pointerId);
+        steer(e);
+      };
+      canvas.onpointermove = (e) => {
+        if (canvas.hasPointerCapture(e.pointerId)) steer(e);
+      };
+      function resize() {
+        let ratio = Math.min(2, window.devicePixelRatio);
+        canvas.width = Math.max(1, Math.round(canvas.clientWidth * ratio));
+        canvas.height = Math.max(1, Math.round(canvas.clientHeight * ratio));
+        portrait = canvas.height > canvas.width * 1.12;
+        scale = Math.min(
+          canvas.width / (portrait ? 600 : 1000),
+          (canvas.height - 100 * ratio) / (portrait ? 1000 : 600),
+        );
+        if (preview) {
+          drawSky();
+          draw();
+        }
+      }
+      resize();
+      reset();
+      new ResizeObserver(resize).observe(canvas);
+    </script>
+  </body>
+</html>
