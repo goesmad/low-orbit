@@ -11,6 +11,7 @@ const runs = require('./routes.cjs');
     await page.addInitScript(() => { window.requestAnimationFrame = () => 0; });
     await page.goto(pathToFileURL('index.html').href);
     for (const [flight, steps, width, height, file] of [
+      [7, 92, 1280, 800, 'comet'],
       [16, 0, 1280, 800, 'redshift'],
       [18, 262, 1280, 800, 'binary'],
       [20, 0, 405, 720, 'eventide'],
@@ -18,8 +19,8 @@ const runs = require('./routes.cjs');
     ]) {
       await page.setViewportSize({width, height});
       const mode = await page.evaluate(([i,[a,v,t],steps]) => {
-        completed = campaignLength;
-        for (let j = 0; j < campaignLength; j++) stars.add(j);
+        completed = Math.min(i, campaignLength);
+        for (let j = 0; j < completed; j++) stars.add(j);
         level = i;
         reset();
         resize();

@@ -9,13 +9,13 @@ const runs = [
   [37, 4, 264],
   [-52, 4, 328],
   [9, 4, 168],
-  [59, 4, 320],
+  [34, 4, 25],
   [-43, 5.1, 424],
-  [44, 3.2, 432],
+  [46, 3.2, 168],
   [-51, 4, 344],
-  [46, 3.2, 232],
+  [-54, 3.2, 235],
   [44, 4, 128],
-  [-40, 5.1, 48],
+  [-41, 5.1, 28],
   [11, 3.2, 440],
   [58, 3.2, 272],
   [46, 5.1, 259],
@@ -30,6 +30,23 @@ if (require.main !== module) return;
 const source = fs.readFileSync('index.html', 'utf8').split('<script>')[1].split('const el =')[0];
 const { levels, forecast, launch, advance, predict, speeds, period, stepTime, at } =
   Function(source + ';return {levels,forecast,launch,advance,predict,speeds,period,stepTime,at}')();
+// Each alternate must pass the other side of a planet or a gap in the rocks.
+const alternatives = {
+  5: [29, 4, 270, 400],
+  7: [-47, 4, 175, 500],
+  9: [1, 5.1, 220, 490],
+  11: [30, 3.2, 16, 420],
+  13: [30, 5.1, 282, 450],
+};
+function tryRoute(course, [a,v,t], split) {
+  const ship = launch(a,v,t);
+  let height;
+  while (!ship.result) {
+    advance(ship, course);
+    if (height === undefined && ship.x >= split) height = ship.y;
+  }
+  return { ...ship, height };
+}
 let attempts = 0;
 assert.equal(runs.length, levels.length);
 for (const [i, course] of levels.entries()) {
@@ -57,7 +74,7 @@ for (const [i, course] of levels.entries()) {
     }
   }
   const openings = new Set(), outcomes = new Set();
-  let unstarred = false;
+  let unstarred = false, defaultSpeedWins = false;
   for (const speed of course.variable ? speeds : [course.speed ?? 5.1]) {
     for (let angle = -60; angle <= 60; angle++) {
       let wins = 0;
@@ -68,6 +85,7 @@ for (const [i, course] of levels.entries()) {
         outcomes.add(probe.result);
         if (probe.result === 'Docked') {
           wins++;
+          if (speed === (course.speed ?? 5.1)) defaultSpeedWins = true;
           if (!probe.star) unstarred = true;
           openings.add(phase);
         }
@@ -75,7 +93,23 @@ for (const [i, course] of levels.entries()) {
       if (course.dynamic) assert.ok(wins < period, 'Timing bypass on ' + course.name);
     }
   }
-  assert.ok(openings.size > 0 && (!course.dynamic || openings.size < period), course.name);
+  assert.ok(defaultSpeedWins, 'No route at the initial speed on ' + course.name);
+  // The two introductory comet flights allow a different shot at every phase.
+  if (course.dynamic && ![5,7].includes(i+1)) assert.ok(openings.size < period, course.name);
+  if (course.comet) {
+    const alt = alternatives[i+1];
+    const first = tryRoute(course, runs[i], alt[3]);
+    const second = tryRoute(course, alt, alt[3]);
+    assert.equal(second.result, 'Docked');
+    assert.ok(!second.star && Math.abs(first.height - second.height) > 160, course.name);
+    assert.equal(first.cell || second.cell, !!course.cell);
+    assert.ok(outcomes.has('Hit comet'), course.name);
+    // Keep the comet solid and remove only its pull. A winning shot must change.
+    const inert = { ...course, frames: course.frames.map(frame => ({
+      ...frame, planets: frame.planets.map(p => p === frame.comet ? [p[0],p[1],p[2],0] : p),
+    })) };
+    assert.ok([runs[i],alt].some(r=>tryRoute(inert,r,alt[3]).result !== 'Docked'), course.name);
+  }
   if (course.holes) assert.ok(outcomes.has('Lost to gravity'), course.name);
   if (course.cost) assert.ok(openings.size < 85, 'Too many bonus openings on ' + course.name);
   assert.ok(unstarred, 'No route without the star on ' + course.name);
@@ -99,7 +133,7 @@ for (const [i, course] of levels.entries()) {
     if (!delay) {
       assert.equal(probe.star, !!course.star, course.name);
       assert.equal(probe.jumps, course.tunnels?.length ?? 0);
-      assert.equal(probe.cell, !!course.cell);
+      if (!course.comet) assert.equal(probe.cell, !!course.cell);
     }
     if (!delay) console.log(course.name, openings.size + '/' + course.frames.length, 'open ticks,', probe.step * stepTime, 'ms');
   }

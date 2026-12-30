@@ -58,7 +58,13 @@ const { pathToFileURL } = require('node:url');
         await page.reload();
         assert.equal(await select.inputValue(), String(i));
         assert.deepEqual(await page.evaluate(()=>[...stars]),saved);
-        await key('s');
+        if (i===6) {
+          assert.equal(await page.textContent('#speed'),'Cruise');
+          await key('s');
+          assert.equal(await page.textContent('#speed'),'Fast');
+          await page.click('#reset');
+          assert.equal(await page.textContent('#speed'),'Cruise');
+        }
       }
       for (let j=0; j<3 && await page.evaluate(()=>speed)!==v; j++) await page.click('#speed');
       await aim(a);
@@ -103,6 +109,15 @@ const { pathToFileURL } = require('node:url');
         assert.equal(await page.evaluate(()=>stars.has(level)),false);
       }
       if (i>=3) {
+        if (i===6) {
+          await aim(-47);
+          await page.waitForFunction(()=>ship.phase>=170 && ship.phase<=180);
+          await action.click();
+          await mode('dock');
+          assert.equal(await page.evaluate(()=>ship.star),false);
+          await page.click('#reset');
+          await aim(a);
+        }
         await page.waitForFunction(t=>ship.phase>=t-5 && ship.phase<=t+2, phase);
       }
       if (i===0) await key('Space');

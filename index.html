@@ -270,37 +270,38 @@
         { name: 'Long arc', star: [672,538], cell: [269,469], dock: 350, aim: 28, speed: 4,
           planets: [[653,371,104,832], [391,239,94,658]], gates: [[536,520]],
           rocks: [[410,506,26,[0,61,.05]]] },
-        { name: 'North pass', star: [647,133], dock: 237, aim: -42, speed: 4,
-          planets: [[385,254,60,420], [562,505,66,462], [594,264,55,275]],
-          gates: [[360,157], [717,184]], rocks: [[498,136,28,[22,83,.36]], [521,274,10], [409,114,10]] },
+        { name: 'North pass', star: [385,143], dock: 241, aim: -42, speed: 4,
+          planets: [[385,254,60,420], [553,413,58,381], [594,264,55,275]],
+          comet: [715,330,21,142,[36,185,.36]], rocks: [[481,134,25,[24,83,.36]], [521,274,10]] },
         { name: 'Crosswind', star: [783,310], cell: [227,389], laser: [445,345,445,489,8,79], dock: 171, aim: -14, speed: 4,
           planets: [[547,91,64,256], [583,306,69,483,[17,48,.15]]],
           gates: [[321,400], [709,316]], rocks: [[373,249,27], [408,275,13], [351,210,10]] },
-        { name: 'Slow burn', star: [757,409], dock: 176, aim: 47, variable: true,
-          planets: [[647,169,91,546], [275,344,106,636]], gates: [[419,500],[560,475]],
-          moon: [1,158,20,44,.12] },
+        { name: 'Slow burn', star: [552,534], dock: 241, aim: 30, variable: true, speed: 4,
+          planets: [[513,308,97,778], [707,438,53,369]], comet: [293,277,25,216,[58,186,.67]] },
         { name: 'High road', star: [735,158], laser: [382,104,382,201,2,68], dock: 227, aim: -49, variable: true, speed: 4,
           planets: [[682,442,101,808], [420,346,108,972,[0,34,.08]]],
           gates: [[287,233], [620,175]], rocks: [[528,166,26,[23,85,.22]], [599,88,10]] },
-        { name: 'The hook', star: [515,562], cell: [221,458], mine: [320,547,50,32], dock: 163, aim: 36, variable: true,
+        { name: 'The hook', star: [515,552], cell: [221,458], mine: [320,547,50,32], dock: 163, aim: 29, variable: true,
           planets: [[723,452,50,400], [312,172,66,660]], moon: [0,91,16,40,.35],
-          gates: [[444,537], [840,384]], rocks: [[490,405,34], [535,431,14], [455,356,18]] },
-        { name: 'Needle eye', star: [379,170], laser: [754,147,754,287,26,58], dock: 332, aim: -49, variable: true,
+          comet: [513,198,21,229,[46,107,.17]], laser: [587,82,587,580,80,49],
+          rocks: [[490,405,34], [535,431,14], [455,356,18]] },
+        { name: 'Needle eye', star: [379,170], laser: [754,147,754,287,26,58], dock: 332, aim: -49, variable: true, speed: 4,
           planets: [[712,437,42,235], [260,463,89,356], [467,351,90,760,[28,39,.2]]],
           gates: [[299,200], [656,181]], rocks: [[490,123,24,[23,69,.7]], [562,87,14], [360,245,16]] },
-        { name: 'Far side', star: [773,435], cell: [224,467], mine: [465,515,58,102], dock: 125, aim: 54, variable: true,
+        { name: 'Far side', star: [215,225], cell: [204,417], mine: [805,91,44,159], dock: 125, aim: 26, variable: true, speed: 3.2,
           planets: [[422,286,65,845,[32,15,.3]], [758,291,95,665]], moon: [0,132,22,63,.38],
-          gates: [[329,512], [633,509], [884,283]], rocks: [[565,500,24,[0,68,.15]], [625,393,12], [612,373,9]] },
-        { name: 'Switchback', star: [897,290], laser: [430,325,430,460,208,50], dock: 377, aim: 38, variable: true,
+          comet: [527,82,21,267,[125,36,.23]], gates: [[724,135]],
+          rocks: [[565,500,24,[0,68,.15]], [625,393,12], [609,373,9]] },
+        { name: 'Switchback', star: [897,290], laser: [430,325,430,460,208,50], dock: 377, aim: 38, variable: true, speed: 4,
           planets: [[740,202,68,816], [270,264,103,1236]], moon: [0,103,16,40,.66],
           gates: [[310,434], [571,232], [895,212]], rocks: [[491,197,18], [501,169,10], [631,362,31], [669,393,12]] },
-        { name: 'First pass', star: [755,128], cell: [231,272], laser: [349,133,349,245,102,46], mine: [574,92,55,90], dock: 495, track: 124, aim: -45,
-          planets: [[455,312,115,740], [675,432,60,350]], gates: [[462,164]],
-          rocks: [[692,143,23,[0,77,.53]]] },
+        { name: 'First pass', star: [461,156], cell: [231,272], laser: [787,65,787,575,162,28], mine: [574,92,55,90], dock: 495, track: 124, aim: -45,
+          planets: [[455,312,115,740], [675,432,60,350]],
+          comet: [680,245,21,244,[42,96,.19]], rocks: [[260,450,29,[0,85,.09]]] },
         { name: 'Downlink', star: [247,402], laser: [439,304,439,380,42,24], dock: 90, track: 494, aim: 10, variable: true, speed: 4,
           planets: [[371,192,107,710], [552,445,93,584,[26,28,.05]], [729,183,42,235]],
           gates: [[322,378], [694,326]], rocks: [[773,367,22,[24,81,.5]], [700,440,13], [604,265,22,[0,46,.6]]] },
-        { name: 'Last signal', star: [813,201], laser: [547,330,547,417,144,33], mine: [715,322,51,145], dock: 114, track: 455, aim: 45, variable: true,
+        { name: 'Last signal', star: [813,201], laser: [547,330,547,417,144,33], mine: [715,322,51,145], dock: 114, track: 455, aim: 45, variable: true, speed: 3.2,
           planets: [[319,376,98,735], [603,175,79,715,[25,19,.16]], [694,454,76,635]],
           moon: [0,137,18,40,.17], gates: [[505,411], [608,344], [763,250]],
           rocks: [[501,249,21], [523,299,9], [574,453,14]] },
@@ -311,7 +312,7 @@
           hint: 'Skim the black hole. Avoid its core.',
           planets: [[599,318,74,980]], holes: [[320,374,35,2030]],
           gates: [[304,460],[534,231],[738,113]], laser: [452,278,452,447,73,25] },
-        { name: 'Return', cost: 6, dock: 397, aim: 29, variable: true,
+        { name: 'Return', cost: 6, dock: 397, aim: 29, variable: true, speed: 4,
           hint: 'Enter A where the arrows point in.',
           planets: [[335,295,67,753]], holes: [[622,267,36,2150]],
           gates: [[854,324],[591,197],[706,440]], laser: [730,82,730,215,80,20],
@@ -351,6 +352,9 @@
       function positions(course, phase) {
         const planets = course.planets.map(body => offset(body, body[4], phase));
         const rocks = (course.rocks ?? []).map(body => offset(body, body[3], phase));
+        // Keep the comet in the gravity calculation for both forecasts and real flights.
+        const comet = course.comet && offset(course.comet, course.comet[4], phase);
+        if (comet) planets.push(comet);
         if (course.moon) {
           const [host, orbit, radius, gravity, start] = course.moon;
           const [x, y] = planets[host];
@@ -363,13 +367,13 @@
         const laser = course.laser, mine = course.mine;
         const beam = laser && Math.abs(pulse(phase, laser[4])) >= laser[5];
         const blast = mine && 12 + (mine[2] - 12) * (1 - Math.cos(2 * tau * (phase - mine[3]) / period)) / 2;
-        return { planets, rocks, dock, beam, blast };
+        return { planets, rocks, dock, beam, blast, comet };
       }
       // The forecast and collision checks read the same cycle, including time spent aiming.
       levels.forEach((course, i) => {
         course.dockRadius = course.cost ? 31 : i < 7 ? 46 : i < 10 ? 41 : 38;
         course.relayRadius = course.cost ? 25 : i < 7 ? 32 : 29;
-        course.dynamic = !!(course.moon || course.track || course.laser || course.mine || course.planets.some(p => p[4]) || course.rocks?.some(r => r[3]));
+        course.dynamic = !!(course.comet || course.moon || course.track || course.laser || course.mine || course.planets.some(p => p[4]) || course.rocks?.some(r => r[3]));
         course.frames = Array.from({length: course.dynamic ? period : 1}, (_, phase) => positions(course, phase));
       });
       function at(course, tick) {
@@ -402,7 +406,7 @@
           ship.jumps++;
         }
         const { x, y, step } = ship;
-        const { planets, rocks, dock, beam, blast } = at(course, ship.phase + step);
+        const { planets, rocks, dock, beam, blast, comet } = at(course, ship.phase + step);
         if (course.star && !ship.star) ship.star = (x - course.star[0]) ** 2 + (y - course.star[1]) ** 2 <= 21 ** 2;
         if (course.cell && !ship.cell) ship.cell = (x - course.cell[0]) ** 2 + (y - course.cell[1]) ** 2 <= 21 ** 2;
         const gate = course.gates?.[ship.passed];
@@ -418,8 +422,8 @@
         else if (rocks.some(([cx, cy, r]) => (x - cx) ** 2 + (y - cy) ** 2 < (r + 5) ** 2))
           ship.result = 'Hit debris';
         else if (planets.some(([cx, cy, r]) => (x - cx) ** 2 + (y - cy) ** 2 < (r + 5) ** 2))
-          ship.result = course.holes?.some(([cx, cy, r]) => (x - cx) ** 2 + (y - cy) ** 2 < (r + 5) ** 2)
-            ? 'Lost to gravity' : 'Impact';
+          ship.result = comet && Math.hypot(x - comet[0], y - comet[1]) < comet[2] + 5 ? 'Hit comet'
+            : course.holes?.some(([cx, cy, r]) => (x - cx) ** 2 + (y - cy) ** 2 < (r + 5) ** 2) ? 'Lost to gravity' : 'Impact';
         else if (x < 0 || x > 1000 || y < 0 || y > 600) ship.result = 'Off course';
         else if (step >= 380) ship.result = 'Lost contact';
       }
@@ -623,6 +627,35 @@
         mouth(x, y, false);
         mouth(X, Y, true);
       }
+      const gold = '#ffcb62';
+      function drawComet(course, [x, y, r], tick, t) {
+        ctx.save();
+        let px = x, py = y;
+        ctx.lineCap = 'round';
+        for (let j = 1; j <= 24; j++) {
+          const [u,v] = at(course, tick + period - j * 3).comet;
+          const fade = 1 - j / 25;
+          ctx.globalAlpha = fade * .65;
+          line(ctx, px, py, u, v, gold, r * fade * .65);
+          line(ctx, px, py, u, v, '#fff8c7', 2 * pixel * fade);
+          px = u;
+          py = v;
+        }
+        ctx.globalAlpha = 1;
+        ctx.translate(x,y);
+        const w = Math.max(1.7, pixel * 1.6);
+        circle(ctx, 0, 0, r, dark);
+        circle(ctx, 0, 0, r, gold, w);
+        circle(ctx, 0, 0, r * .54, gold);
+        ctx.rotate(t * .75);
+        for (let i = 0; i < 3; i++) {
+          const pull = (t + i / 3) % 1;
+          ctx.rotate(tau / 3);
+          ctx.globalAlpha = .3 + .6 * pull;
+          arc(ctx, r * (2.12 - pull), -.44, .44, gold, w * .8);
+        }
+        ctx.restore();
+      }
       function debris([x, y, r], t, seedX) {
         ctx.save();
         ctx.translate(x, y);
@@ -780,11 +813,19 @@
           for (const dy of [-6, 6]) line(ctx, r + 7, dy, r + 13, 0, mint, 1.6 * pixel);
           ctx.restore();
         });
+        if (course.comet) {
+          const [x,y,,,[rx,ry]] = course.comet;
+          rail(x, y, rx, ry, gold + '69');
+          if (lastLaunch !== null && mode === 'aim') {
+            const [u,v] = at(course, lastLaunch).comet;
+            circle(ctx, u, v, 4 * pixel, ice + '80', 1.4 * pixel);
+          }
+        }
         if (course.moon) {
           const [host, radius] = course.moon;
           const [x,y] = frame.planets[host];
           rail(x, y, radius, radius, mint + '88');
-          trailFor('planets', course.planets.length, mint + 'cc');
+          trailFor('planets', course.planets.length + (course.comet ? 1 : 0), mint + 'cc');
         }
         course.rocks?.forEach(([x,y,,orbit], i) => {
           if (!orbit) return;
@@ -995,7 +1036,8 @@
         const main = course.planets.indexOf(primary());
         const rings = !course.moon && !(portrait && course.laser);
         frame.planets.forEach((body, i) => {
-          if (course.holes?.includes(body)) blackHole(body, t);
+          if (body === frame.comet) drawComet(course, body, tick, t);
+          else if (course.holes?.includes(body)) blackHole(body, t);
           else planet(body, t, i === main && rings);
         });
         frame.rocks.forEach((rock, i) => debris(rock, t, course.rocks[i][0]));
@@ -1126,10 +1168,12 @@
         else if (!level) message.textContent = 'Drag to aim for the station.';
         else if (level < 3) message.textContent = 'Cross ring 1. Stars unlock bonuses.';
         else if (level === 3) message.textContent = 'Fly through + for an extra launch.';
+        else if (level === 4) message.textContent = 'The gold comet pulls on your probe.';
         else if (level === 5) message.textContent = 'Cross while the laser is dashed.';
-        else if (level === 8) message.textContent = 'Pass the mine as it shrinks.';
+        else if (level === 6) message.textContent = 'Tap ' + throttle.textContent + ' to change speed.';
+        else if (level === 8) message.textContent = 'A slower probe turns more sharply.';
         else if (course.track) message.textContent = 'Lead the moving station.';
-        else if (level === 6) message.textContent = 'Tap the speed to change your arc.';
+        else if (level === 10) message.textContent = 'Pass the mine as it shrinks.';
         else if (course.moon) message.textContent = 'Watch the moon’s orbit.';
         else if (course.laser) message.textContent = 'Cross the laser when it’s dashed.';
         else message.textContent = 'Wait for a gap in the debris.';

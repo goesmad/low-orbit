@@ -13,15 +13,23 @@ Open [index.html](index.html) in a desktop or mobile browser to play offline. Th
 Drag to aim, then tap Launch or press Space. The dotted path shows where the probe would go if you launched now. A cross marks a collision within radar range. You see less of the path on each new flight. **Once you launch, gravity takes over.**
 
 1. On flights 1 to 3, reach the station. Cross the numbered rings in order. You can fly through a planet’s thin decorative rings.
-2. On flights 4 to 6, wait for a gap in the debris and watch how a moving planet bends your path. Cross a laser while it’s dashed. When the two marks meet, the beam fires again.
-3. On flights 7 to 12, try different launch speeds. Slower probes turn more sharply. Watch for orbiting moons and mines. The solid circle around a mine expands and contracts. Stay outside it. The dotted circle shows its maximum reach.
+2. On flights 4 to 6, watch for moving debris, a gold comet and a planet that shifts your course. Cross a laser while it’s dashed. When the two marks meet, the beam fires again.
+3. On flights 7 to 12, try different launch speeds. Slower probes turn more sharply. Every flight has a solution at its starting speed. Watch for orbiting moons and mines. The solid circle around a mine expands and contracts. Stay outside it. The dotted circle shows its maximum reach.
 4. On flights 13 to 15, aim ahead of the moving station. The arrow shows which way it’s going.
 
 An orbit takes 6.72 seconds. Lasers and mines cycle twice per orbit. After a miss, the faint line shows your last path. On a moving course, a short white mark shows when you launched on the last sweep.
 
+## Comets
+
+On flights 05, 07, 09, 11 and 13, a passing gold comet pulls on the probe. Its tail shows where it’s been. You can fly through the tail, but hitting the core ends your run.
+
+Try keeping the angle and speed fixed while you watch the comet move. A line that hits a planet now can swing past it a moment later. On flight 07 you can pass on either side of the large planet or thread the gap between the two.
+
+![A comet passing the probe on flight 07](screenshots/comet.png)
+
 ## Stars and fuel
 
-1. Each flight has one optional star. Fly through it and dock on the same launch to keep it. A ★ beside the flight name marks a saved star. A hollow star on the map means you already have it.
+1. Each main flight has one optional star. Fly through it and dock on the same launch to keep it. A ★ beside the flight name marks a saved star. A hollow star on the map means you already have it.
 2. A **+** restores one launch, even if you crash. Each fuel cell works once per set of three launches. Retry refills the launches, brings the cell back and keeps your aim.
 
 ## Bonus flights
@@ -56,6 +64,6 @@ Docking unlocks the next flight. Select a flight name to replay it. This browser
 
 1. Run `node tests/routes.cjs` with Node.js 24 to test each angle and speed at every launch tick. It checks predictions, collisions and routes with and without stars.
 2. Run `node tests/browser.cjs` with Playwright available to Node and Chrome installed. It flies every route in real time, checks the HUD at 12 viewport sizes, tests saved progress and refreshes the individual screenshots.
-3. Run `node tests/screens.cjs` with the same setup to capture the bonus flights.
+3. Run `node tests/screens.cjs` with the same setup to capture flight 07 and the bonus flights.
 
 [First flight](screenshots/flight-1.jpg) · [Phone layout](screenshots/portrait.jpg) · [Switchback](screenshots/flight-12.jpg) · [Last signal](screenshots/flight-15.jpg) · [Radar studies](concepts/radar.html) · [Original visual studies](concepts/styles.png) · [Original demo](preview.mp4)
